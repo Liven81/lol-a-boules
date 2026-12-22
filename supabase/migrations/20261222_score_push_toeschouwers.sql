@@ -569,3 +569,111 @@ $$;
 
 grant execute on function public.captain_plan_lol_cup_match(uuid, uuid, timestamptz, uuid)
   to authenticated;
+
+-- ============================================================
+-- Deelnemers: voor- en achternaam apart verplicht, e-mail per
+-- deelnemer voor een uitnodiging met QR-code om de app te
+-- installeren. E-mailadressen staan in een aparte tabel zonder
+-- publieke leesrechten (players is publiek leesbaar voor namen,
+-- e-mailadressen mogen dat niet zijn).
+-- ============================================================
+
+create table if not exists public.player_contacts (
+  player_id uuid primary key references public.players(id) on delete cascade,
+  email text not null,
+  invite_sent_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.player_contacts enable row level security;
+-- Alleen de beheerder kan contacten lezen; schrijven gebeurt via
+-- register_lol_cup_team (security definer).
+drop policy if exists player_contacts_admin_select on public.player_contacts;
+create policy player_contacts_admin_select on public.player_contacts
+  for select using (public.is_lol_cup_admin());
+
+create or replace function public.register_lol_cup_team(
+  p_name text,
+  p_street text,
+  p_captain_email text,
+  p_players jsonb,
+  p_captain_index int
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_competition uuid;
+  v_team uuid;
+  v_aantal int;
+  v_speler jsonb;
+  v_player uuid;
+  v_index int := 0;
+begin
+  if coalesce(trim(p_name), '') = '' then
+    raise exception 'Geef de ploeg een naam.';
+  end if;
+  if coalesce(trim(p_captain_email), '') = '' or position('@' in p_captain_email) = 0 then
+    raise exception 'Vul een geldig e-mailadres van de kapitein in.';
+  end if;
+  v_aantal := jsonb_array_length(coalesce(p_players, '[]'::jsonb));
+  if v_aantal < 3 or v_aantal > 6 then
+    raise exception 'Een ploeg heeft 3 tot 6 deelnemers nodig.';
+  end if;
+  if p_captain_index is null or p_captain_index < 0 or p_captain_index >= v_aantal then
+    raise exception 'Duid een kapitein aan.';
+  end if;
+
+  select id into v_competition
+  from public.competitions where season_year = 2027 limit 1;
+  if v_competition is null then
+    raise exception 'De competitie van 2027 bestaat nog niet.';
+  end if;
+
+  if exists (
+    select 1 from public.teams
+    where competition_id = v_competition
+      and lower(name) = lower(trim(p_name))
+      and coalesce(status, 'approved') in ('approved', 'pending')
+  ) then
+    raise exception 'Er bestaat al een ploeg met die naam.';
+  end if;
+
+  insert into public.teams (competition_id, name, street, contact_email, status)
+  values (v_competition, trim(p_name), nullif(trim(coalesce(p_street, '')), ''),
+          lower(trim(p_captain_email)), 'pending')
+  returning id into v_team;
+
+  for v_speler in select * from jsonb_array_elements(p_players) loop
+    if coalesce(trim(v_speler ->> 'first_name'), '') = ''
+       or coalesce(trim(v_speler ->> 'last_name'), '') = '' then
+      raise exception 'Elke deelnemer heeft een voornaam én een achternaam nodig.';
+    end if;
+    insert into public.players (team_id, first_name, last_name, is_captain, is_active)
+    values (
+      v_team,
+      trim(v_speler ->> 'first_name'),
+      trim(v_speler ->> 'last_name'),
+      v_index = p_captain_index,
+      true
+    )
+    returning id into v_player;
+
+    if coalesce(trim(v_speler ->> 'email'), '') <> '' then
+      if position('@' in (v_speler ->> 'email')) = 0 then
+        raise exception 'Ongeldig e-mailadres bij een deelnemer.';
+      end if;
+      insert into public.player_contacts (player_id, email)
+      values (v_player, lower(trim(v_speler ->> 'email')))
+      on conflict (player_id) do update set email = excluded.email;
+    end if;
+    v_index := v_index + 1;
+  end loop;
+
+  return v_team;
+end;
+$$;
+
+grant execute on function public.register_lol_cup_team(text, text, text, jsonb, int)
+  to anon, authenticated;
