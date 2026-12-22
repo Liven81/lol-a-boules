@@ -1674,6 +1674,16 @@ function tekenScoreBlok(id) {
     } else {
         html = `<span class="muted">Nog geen score. De kapitein van ${escapeHtml(uitdagerNaam)} geeft ze in na de wedstrijd.</span>`;
         if (ikBenUitdager) html += scoreFormulier(id, item);
+        const magBeheren = beheerderIngelogd
+            || mijnKapiteinTeams.has(w.home_team_id)
+            || mijnKapiteinTeams.has(w.away_team_id);
+        if (magBeheren) {
+            html += `<div class="wedstrijd-acties">
+                <button type="button" class="btn secondary klein" data-actie="wedstrijd-wijzigen" data-match="${id}">Wedstrijd wijzigen</button>
+                <button type="button" class="btn secondary klein" data-actie="wedstrijd-verwijderen" data-match="${id}">Wedstrijd verwijderen</button>
+            </div>
+            <div data-wijzig-voor="${id}"></div>`;
+        }
     }
     blok.innerHTML = html;
 }
@@ -1759,6 +1769,21 @@ document.getElementById("kalender-lijst")?.addEventListener("click", async (even
     const id = knop.dataset.match;
 
     if (actie === "login") { showView("mijn"); return; }
+    if (actie === "wedstrijd-wijzigen") { await toonWijzigFormulier(id); return; }
+    if (actie === "wedstrijd-verwijderen") {
+        const item = wedstrijdInfo.get(id);
+        if (!confirm(`Wedstrijd ${item?.thuisNaam || ""} tegen ${item?.uitNaam || ""} definitief verwijderen? Ingeschreven toeschouwers en reacties verdwijnen mee.`)) return;
+        knop.disabled = true;
+        const { error } = await supabaseClient.rpc("delete_lol_cup_match", { p_match_id: id });
+        if (error) {
+            alert("Verwijderen mislukt: " + (error.message || "probeer het later opnieuw."));
+            knop.disabled = false;
+            return;
+        }
+        await pokePushVerzender();
+        await laadWedstrijdkalender();
+        return;
+    }
     if (actie === "reacties") { await toonWedstrijdDetail(id); return; }
 
     if (!mijnGebruiker) {
@@ -2043,6 +2068,7 @@ function herstelSpelers(prefix, bewaard) {
         if (aantal < 6) { aantal++; teken(); }
     });
 
+    formulier.noValidate = true;
     formulier.addEventListener("submit", async (event) => {
         event.preventDefault();
         const melding = document.getElementById("inschrijf-melding");
@@ -2050,6 +2076,7 @@ function herstelSpelers(prefix, bewaard) {
         const toon = (tekst) => {
             melding.textContent = tekst;
             melding.classList.remove("hidden");
+            melding.scrollIntoView({ behavior: "smooth", block: "center" });
         };
         const naam = document.getElementById("inschrijf-naam").value.trim();
         const straat = document.getElementById("inschrijf-straat").value.trim();
@@ -2266,4 +2293,64 @@ async function laadMijnPloeg() {
 
 document.getElementById("ververs-knop")?.addEventListener("click", () => {
     window.location.reload();
+});
+
+
+async function toonWijzigFormulier(id) {
+    const houder = document.querySelector(`[data-wijzig-voor="${id}"]`);
+    const item = wedstrijdInfo.get(id);
+    if (!houder || !item) return;
+    if (houder.innerHTML) { houder.innerHTML = ""; return; }
+    const { data: locaties } = await supabaseClient
+        .from("venues").select("id, name").eq("is_active", true).order("name");
+    const start = new Date(item.wedstrijd.scheduled_at);
+    const datum = start.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+    const uur = start.toLocaleTimeString("nl-BE", {
+        hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Brussels"
+    });
+    houder.innerHTML = `
+        <form class="wijzig-formulier" data-wijzig-form="${id}">
+            <div class="form-veld">
+                <label>Datum</label>
+                <input type="date" name="datum" value="${datum}" required>
+            </div>
+            <div class="form-veld">
+                <label>Startuur</label>
+                <input type="time" name="uur" value="${uur}" required>
+            </div>
+            <div class="form-veld">
+                <label>Speellocatie</label>
+                <select name="locatie" required>
+                    ${(locaties || []).map(locatie =>
+                        `<option value="${locatie.id}">${escapeHtml(locatie.name)}</option>`).join("")}
+                </select>
+            </div>
+            <p class="muted">Er wordt automatisch een vrij speelplein toegewezen. Toeschouwers en kapiteins krijgen een melding van de wijziging.</p>
+            <button type="submit" class="btn primary klein">Wijziging bewaren</button>
+        </form>`;
+}
+
+document.getElementById("kalender-lijst")?.addEventListener("submit", async (event) => {
+    const formulier = event.target.closest("[data-wijzig-form]");
+    if (!formulier) return;
+    event.preventDefault();
+    const id = formulier.dataset.wijzigForm;
+    const gegevens = new FormData(formulier);
+    const wanneer = new Date(`${gegevens.get("datum")}T${gegevens.get("uur")}:00`);
+    const knop = formulier.querySelector("button[type='submit']");
+    knop.disabled = true;
+    knop.textContent = "Bewaren...";
+    const { error } = await supabaseClient.rpc("update_lol_cup_match", {
+        p_match_id: id,
+        p_scheduled_at: wanneer.toISOString(),
+        p_venue_id: gegevens.get("locatie")
+    });
+    if (error) {
+        alert("Wijzigen mislukt: " + (error.message || "probeer het later opnieuw."));
+        knop.disabled = false;
+        knop.textContent = "Wijziging bewaren";
+        return;
+    }
+    await pokePushVerzender();
+    await laadWedstrijdkalender();
 });
