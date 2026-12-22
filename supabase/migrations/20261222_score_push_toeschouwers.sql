@@ -687,3 +687,33 @@ create policy teams_admin_select on public.teams
 drop policy if exists players_admin_select on public.players;
 create policy players_admin_select on public.players
   for select using (public.is_lol_cup_admin());
+
+-- Kapitein automatisch koppelen zodra hij inlogt, ook als het
+-- account pas na de goedkeuring van de ploeg is aangemaakt.
+-- Koppeling op basis van het e-mailadres van de ploeginschrijving.
+create or replace function public.link_lol_cup_captain()
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_aantal int;
+begin
+  select email into v_email from auth.users where id = auth.uid();
+  if v_email is null then
+    return 0;
+  end if;
+  update public.players p
+  set user_id = auth.uid()
+  from public.teams t
+  where p.team_id = t.id
+    and p.is_captain
+    and lower(t.contact_email) = lower(v_email)
+    and (p.user_id is null or p.user_id = auth.uid());
+  get diagnostics v_aantal = row_count;
+  return v_aantal;
+end;
+$$;
+grant execute on function public.link_lol_cup_captain() to authenticated;
