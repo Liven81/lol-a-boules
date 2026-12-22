@@ -363,3 +363,209 @@ create trigger matches_queue_notification
   after insert or update of scheduled_at, court_id, score_status
   on public.matches
   for each row execute function public.queue_lol_cup_notification();
+
+-- ============================================================
+-- A tot Z (22 december 2026, later): ploegen inschrijven,
+-- goedkeuren door de beheerder, kapitein plant zelf wedstrijden.
+-- Zelfde migratiebestand, idempotent: opnieuw uitvoeren kan.
+-- ============================================================
+
+alter table public.teams
+  add column if not exists street text,
+  add column if not exists contact_email text,
+  add column if not exists created_at timestamptz not null default now();
+
+-- ---------- Ploeg inschrijven (publiek formulier) ----------
+-- Maakt de ploeg aan met status 'pending' en alle deelnemers,
+-- waarvan één kapitein. De beheerder keurt daarna goed.
+create or replace function public.register_lol_cup_team(
+  p_name text,
+  p_street text,
+  p_captain_email text,
+  p_players jsonb,
+  p_captain_index int
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_competition uuid;
+  v_team uuid;
+  v_aantal int;
+  v_speler jsonb;
+  v_index int := 0;
+begin
+  if coalesce(trim(p_name), '') = '' then
+    raise exception 'Geef de ploeg een naam.';
+  end if;
+  if coalesce(trim(p_captain_email), '') = '' or position('@' in p_captain_email) = 0 then
+    raise exception 'Vul een geldig e-mailadres van de kapitein in.';
+  end if;
+  v_aantal := jsonb_array_length(coalesce(p_players, '[]'::jsonb));
+  if v_aantal < 3 or v_aantal > 6 then
+    raise exception 'Een ploeg heeft 3 tot 6 deelnemers nodig.';
+  end if;
+  if p_captain_index is null or p_captain_index < 0 or p_captain_index >= v_aantal then
+    raise exception 'Duid een kapitein aan.';
+  end if;
+
+  select id into v_competition
+  from public.competitions where season_year = 2027 limit 1;
+  if v_competition is null then
+    raise exception 'De competitie van 2027 bestaat nog niet.';
+  end if;
+
+  if exists (
+    select 1 from public.teams
+    where competition_id = v_competition
+      and lower(name) = lower(trim(p_name))
+      and coalesce(status, 'approved') in ('approved', 'pending')
+  ) then
+    raise exception 'Er bestaat al een ploeg met die naam.';
+  end if;
+
+  insert into public.teams (competition_id, name, street, contact_email, status)
+  values (v_competition, trim(p_name), nullif(trim(coalesce(p_street, '')), ''),
+          lower(trim(p_captain_email)), 'pending')
+  returning id into v_team;
+
+  for v_speler in select * from jsonb_array_elements(p_players) loop
+    if coalesce(trim(v_speler ->> 'first_name'), '') = '' then
+      raise exception 'Elke deelnemer heeft minstens een voornaam nodig.';
+    end if;
+    insert into public.players (team_id, first_name, last_name, is_captain, is_active)
+    values (
+      v_team,
+      trim(v_speler ->> 'first_name'),
+      nullif(trim(coalesce(v_speler ->> 'last_name', '')), ''),
+      v_index = p_captain_index,
+      true
+    );
+    v_index := v_index + 1;
+  end loop;
+
+  return v_team;
+end;
+$$;
+
+grant execute on function public.register_lol_cup_team(text, text, text, jsonb, int)
+  to anon, authenticated;
+
+-- ---------- Beheerder keurt inschrijving goed/af ----------
+-- Bij goedkeuring wordt de kapitein meteen aan zijn login
+-- gekoppeld als er al een account met dat e-mailadres bestaat.
+-- Bestaat het account nog niet, dan koppelt de organisatie na de
+-- eerste login (zie INSTALLATIE.md).
+create or replace function public.admin_lol_cup_set_team_status(
+  p_team_id uuid, p_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_user uuid;
+begin
+  if not public.is_lol_cup_admin() then
+    raise exception 'Alleen de beheerder kan inschrijvingen goedkeuren.';
+  end if;
+  if p_status not in ('approved', 'rejected', 'pending') then
+    raise exception 'Ongeldige status.';
+  end if;
+  update public.teams set status = p_status where id = p_team_id;
+  if not found then
+    raise exception 'Ploeg niet gevonden.';
+  end if;
+  if p_status = 'approved' then
+    select contact_email into v_email from public.teams where id = p_team_id;
+    if v_email is not null then
+      select id into v_user from auth.users where lower(email) = lower(v_email) limit 1;
+      if v_user is not null then
+        update public.players set user_id = v_user
+        where team_id = p_team_id and is_captain = true;
+      end if;
+    end if;
+  end if;
+end;
+$$;
+
+grant execute on function public.admin_lol_cup_set_team_status(uuid, text)
+  to authenticated;
+
+-- ---------- Kapitein plant zelf een wedstrijd ----------
+-- Uitdagende ploeg = thuisploeg. Kiest automatisch een vrij
+-- speelplein op de locatie (wedstrijd duurt 90 minuten). De
+-- bestaande trigger zet de push naar toeschouwers klaar.
+create or replace function public.captain_plan_lol_cup_match(
+  p_challenger_team_id uuid,
+  p_opponent_team_id uuid,
+  p_scheduled_at timestamptz,
+  p_venue_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_competition uuid;
+  v_court uuid;
+  v_match uuid;
+begin
+  if not public.is_captain_of(p_challenger_team_id) then
+    raise exception 'Alleen de kapitein van de uitdagende ploeg kan deze wedstrijd plannen.';
+  end if;
+  if p_challenger_team_id = p_opponent_team_id then
+    raise exception 'Een ploeg kan niet tegen zichzelf spelen.';
+  end if;
+  if p_scheduled_at is null or p_scheduled_at <= now() then
+    raise exception 'Kies een datum en uur in de toekomst.';
+  end if;
+  if exists (
+    select 1 from public.teams
+    where id in (p_challenger_team_id, p_opponent_team_id)
+      and coalesce(status, 'approved') <> 'approved'
+  ) then
+    raise exception 'Beide ploegen moeten goedgekeurd zijn voor er gespeeld wordt.';
+  end if;
+
+  select competition_id into v_competition
+  from public.teams where id = p_challenger_team_id;
+
+  select c.id into v_court
+  from public.courts c
+  where c.venue_id = p_venue_id
+    and c.is_active = true
+    and not exists (
+      select 1 from public.matches m
+      where m.court_id = c.id
+        and m.scheduled_at is not null
+        and m.scheduled_at < p_scheduled_at + interval '90 minutes'
+        and m.scheduled_at + interval '90 minutes' > p_scheduled_at
+    )
+  order by c.name
+  limit 1;
+
+  if v_court is null then
+    raise exception 'Geen speelpleinen beschikbaar op deze locatie en dit tijdstip. Kies een ander uur of een andere locatie.';
+  end if;
+
+  insert into public.matches (
+    competition_id, home_team_id, away_team_id, challenger_team_id,
+    scheduled_at, court_id, score_status
+  ) values (
+    v_competition, p_challenger_team_id, p_opponent_team_id,
+    p_challenger_team_id, p_scheduled_at, v_court, 'planned'
+  )
+  returning id into v_match;
+
+  return v_match;
+end;
+$$;
+
+grant execute on function public.captain_plan_lol_cup_match(uuid, uuid, timestamptz, uuid)
+  to authenticated;
