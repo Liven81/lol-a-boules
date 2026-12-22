@@ -72,6 +72,7 @@
   <button data-view="kalender" type="button">Wedstrijdkalender</button>
   <button data-view="locaties" type="button">Locaties</button>
   <button data-view="teams" type="button">Teams</button>
+  <button data-view="inschrijven" type="button">Inschrijven</button>
   <button data-view="rules" type="button">Spelregels</button>
   <button data-view="mijn" type="button">Mijn LOL CUP</button>
   <button data-view="matches" id="wedstrijdbeheer-nav" class="hidden" type="button">⚙ Wedstrijdbeheer</button>
@@ -252,6 +253,21 @@
       <p class="muted">De teams worden geladen...</p>
     </div>
 
+    <div class="mijn-kaart">
+      <h3>Zelf meedoen?</h3>
+      <p class="muted">Schrijf je ploeg in met 3 tot 6 deelnemers. De organisatie keurt de inschrijving goed; daarna verschijnt je ploeg hierboven.</p>
+      <button type="button" class="btn primary" data-ga-naar="inschrijven">Schrijf je ploeg in</button>
+    </div>
+
+  </section>
+
+
+  <section id="inschrijvenView" class="panel hidden">
+    <div class="heading" style="margin-top:0">
+      <h2>Ploeg inschrijven</h2>
+      <p>Doe mee aan LOL CUP 2027 met je straat of vriendengroep.</p>
+    </div>
+
     <div class="mijn-kaart inschrijf-kaart">
       <h3>Ploeg inschrijven</h3>
       <p class="muted">Schrijf je ploeg in met 3 tot 6 deelnemers en duid één kapitein aan. De organisatie keurt de inschrijving goed; daarna verschijnt je ploeg hierboven en kan de kapitein wedstrijden plannen en scores verwerken.</p>
@@ -400,14 +416,19 @@
       <p class="muted">Op iPhone werken meldingen alleen als je de app via “Zet op beginscherm” hebt geïnstalleerd en ze vanuit die app aanzet.</p>
     </div>
 
-    <div class="mijn-kaart">
+    <div class="mijn-kaart alleen-deelnemer hidden" id="mijn-ploeg-kaart">
+      <h3>Mijn ploeg</h3>
+      <div id="mijn-ploeg-inhoud"><p class="muted">Je ploeg wordt geladen...</p></div>
+    </div>
+
+    <div class="mijn-kaart alleen-kapitein hidden">
       <h3>Voor kapiteins</h3>
       <div id="kapitein-taken">
         <p class="muted">Log in met het e-mailadres dat aan je team gekoppeld is. Wedstrijden waarvoor jij een score moet ingeven of bevestigen, verschijnen hier en in de wedstrijdkalender.</p>
       </div>
     </div>
 
-    <div class="mijn-kaart">
+    <div class="mijn-kaart alleen-kapitein hidden">
       <h3>Wedstrijd plannen als kapitein</h3>
       <div id="uitdaag-blok">
         <p class="muted">Ben je kapitein van een goedgekeurde ploeg, dan kan je hier zelf een tegenstander uitdagen: kies ploeg, datum, uur en locatie. Er wordt automatisch een vrij speelplein toegewezen en toeschouwers met meldingen aan krijgen een push.</p>
