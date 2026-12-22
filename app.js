@@ -1156,7 +1156,7 @@ showView("overview");
 // genereren van het sleutelpaar; de private sleutel blijft alleen
 // in de Supabase-secrets. Zolang dit leeg is, toont de app dat
 // meldingen nog niet geactiveerd zijn.
-const VAPID_PUBLIC_KEY = "";
+const VAPID_PUBLIC_KEY = "BJPZvlGpcvpiQbYqFyJqdU5kUkTEzyNEY0PS7gmJKcDW1790PD0_74AIpb0d9u5Cp_fA01CUQ3sy_TjoAl4LJGM";
 
 let mijnGebruiker = null;
 let mijnProfiel = null;
