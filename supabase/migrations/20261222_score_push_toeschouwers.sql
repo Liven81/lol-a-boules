@@ -677,3 +677,13 @@ $$;
 
 grant execute on function public.register_lol_cup_team(text, text, text, jsonb, int)
   to anon, authenticated;
+
+-- Beheerder moet ook ploegen zien die nog op goedkeuring wachten
+-- (publiek ziet alleen goedgekeurde ploegen).
+drop policy if exists teams_admin_select on public.teams;
+create policy teams_admin_select on public.teams
+  for select using (public.is_lol_cup_admin());
+
+drop policy if exists players_admin_select on public.players;
+create policy players_admin_select on public.players
+  for select using (public.is_lol_cup_admin());
