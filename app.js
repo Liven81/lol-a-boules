@@ -2773,3 +2773,8 @@ async function laadMijnPloeg() {
             <ul>${leden.map(lid => `<li>${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}</li>`).join("")}</ul>`;
     }).join("") || '<p class="muted">Geen ploeg gevonden.</p>';
 }
+
+
+document.getElementById("ververs-knop")?.addEventListener("click", () => {
+    window.location.reload();
+});
