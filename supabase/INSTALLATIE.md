@@ -93,3 +93,34 @@ where id = 'SPELER_ID_HIER';
 - Voorkeuren per toestel: nieuwe wedstrijden aan/uit, definitieve
   scores aan/uit. Kapiteinsmeldingen gaan altijd naar kapiteins die
   meldingen op hun toestel hebben aangezet.
+
+## 6. A tot Z (toegevoegd 22 december 2026, later op de avond)
+
+Dezelfde SQL-migratie bevat nu ook de volledige flow. Na stap 1
+hierboven werkt dus ook:
+
+- **Ploeg inschrijven** onder **Teams**: ploegnaam, straat,
+  e-mail van de kapitein, 3 tot 6 deelnemers met één aangeduide
+  kapitein (`register_lol_cup_team`). De ploeg krijgt status
+  `pending`.
+- **Goedkeuren** door de beheerder onder **Wedstrijdbeheer**:
+  "Inschrijvingen wachten op goedkeuring" met goedkeuren/afkeuren
+  (`admin_lol_cup_set_team_status`). Bij goedkeuring wordt de
+  kapitein automatisch aan zijn login gekoppeld als er al een
+  account met dat e-mailadres bestaat; anders koppel je na zijn
+  eerste login zoals in stap 4.
+- **Kapitein plant zelf** onder **Mijn LOL CUP** → "Wedstrijd
+  plannen als kapitein" (`captain_plan_lol_cup_match`): tegenstander,
+  datum, uur en locatie kiezen, vrij speelplein wordt automatisch
+  toegewezen, toeschouwers krijgen de geplande-wedstrijd-push.
+- **Klassement** wordt automatisch berekend uit definitieve
+  (bevestigde) uitslagen: gewonnen, dan saldo, dan punten voor.
+
+Test A tot Z na installatie: schrijf een testploeg in → keur ze goed
+als beheerder → log in als kapitein → plan een wedstrijd tegen een
+andere ploeg → geef de score in als uitdagende kapitein → bevestig
+als uitgedaagde kapitein → controleer het klassement.
+
+Zolang Supabase niet geïnstalleerd is, kan iedereen de volledige
+flow al spelen in de **demo** onder Mijn LOL CUP (alles lokaal op
+het toestel, met meldingenlog die toont wie welke push zou krijgen).
