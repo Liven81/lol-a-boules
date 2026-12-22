@@ -1489,3 +1489,107 @@ padding: 16px;
         grid-template-columns: 1fr;
     }
 }
+
+/* A tot Z: inschrijven, klassement, demo */
+.inschrijf-kaart {
+    margin-top: 22px;
+}
+
+.speler-rij {
+    display: flex;
+    gap: 14px;
+    align-items: end;
+    flex-wrap: wrap;
+}
+
+.speler-rij .form-veld {
+    flex: 1 1 260px;
+}
+
+.speler-kapitein {
+    padding-bottom: 12px;
+    white-space: nowrap;
+}
+
+.klassement-tabel-wrap {
+    overflow-x: auto;
+}
+
+.klassement-tabel {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 560px;
+}
+
+.klassement-tabel th,
+.klassement-tabel td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line);
+}
+
+.klassement-tabel th {
+    color: var(--muted, #5b6b5f);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.klassement-tabel tbody tr:first-child td {
+    background: rgba(46, 125, 50, 0.08);
+}
+
+.demo-kaart h4 {
+    margin: 26px 0 10px;
+    font-size: 1.05rem;
+}
+
+.demo-stappen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    list-style: none;
+    padding: 0;
+    margin: 14px 0 4px;
+}
+
+.demo-stappen li {
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 0.9rem;
+    color: var(--muted, #5b6b5f);
+}
+
+.demo-stappen li.gedaan {
+    background: var(--green, #2e7d32);
+    border-color: var(--green, #2e7d32);
+    color: #fff;
+    font-weight: 700;
+}
+
+.demo-log {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.demo-log li {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 13px;
+    background: rgba(46, 125, 50, 0.05);
+}
+
+.demo-speel {
+    margin: 10px 0;
+}
+
+.demo-speel select {
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+}
