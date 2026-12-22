@@ -1196,6 +1196,10 @@ window.lolPokePush = pokePushVerzender;
 async function laadMijnStatus() {
     const { data: sessieData } = await supabaseClient.auth.getSession();
     mijnGebruiker = sessieData?.session?.user || null;
+    const inschrijfEmailVeld = document.getElementById("inschrijf-email");
+    if (inschrijfEmailVeld && mijnGebruiker?.email && !inschrijfEmailVeld.value) {
+        inschrijfEmailVeld.value = mijnGebruiker.email;
+    }
     mijnProfiel = null;
     mijnKapiteinTeams = new Set();
 
@@ -1217,6 +1221,15 @@ async function laadMijnStatus() {
             .eq("user_id", mijnGebruiker.id)
             .eq("is_captain", true);
         (kapiteinVan || []).forEach(rij => mijnKapiteinTeams.add(rij.team_id));
+        if (!mijnKapiteinTeams.size) {
+            const { data: gekoppeld } = await supabaseClient.rpc("link_lol_cup_captain");
+            if (gekoppeld) {
+                const { data: opnieuw } = await supabaseClient
+                    .from("players").select("team_id")
+                    .eq("user_id", mijnGebruiker.id).eq("is_captain", true);
+                (opnieuw || []).forEach(rij => mijnKapiteinTeams.add(rij.team_id));
+            }
+        }
     }
 
     const loginBlok = document.getElementById("mijn-login-blok");
