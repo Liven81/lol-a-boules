@@ -783,3 +783,123 @@ begin
 end;
 $$;
 grant execute on function public.link_lol_cup_player() to authenticated;
+
+-- Alleen de kapitein van een betrokken ploeg of de beheerder kan
+-- een geplande wedstrijd wijzigen of verwijderen. De controle
+-- gebeurt in de database, niet alleen in de app.
+create or replace function public.mag_wedstrijd_beheren(p_match_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.is_lol_cup_admin()
+      or exists (
+        select 1
+        from public.matches m
+        join public.players p
+          on p.team_id in (m.home_team_id, m.away_team_id)
+        where m.id = p_match_id
+          and p.is_captain
+          and p.user_id = auth.uid()
+      );
+$$;
+
+create or replace function public.update_lol_cup_match(
+  p_match_id uuid,
+  p_scheduled_at timestamptz,
+  p_venue_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_match public.matches%rowtype;
+  v_court uuid;
+begin
+  select * into v_match from public.matches where id = p_match_id;
+  if v_match.id is null then
+    raise exception 'Wedstrijd niet gevonden.';
+  end if;
+  if not public.mag_wedstrijd_beheren(p_match_id) then
+    raise exception 'Alleen de kapitein van een betrokken ploeg of de beheerder kan deze wedstrijd wijzigen.';
+  end if;
+  if coalesce(v_match.score_status, 'planned') <> 'planned' then
+    raise exception 'Alleen een geplande wedstrijd zonder score kan gewijzigd worden.';
+  end if;
+  if p_scheduled_at is null or p_scheduled_at <= now() then
+    raise exception 'Kies een datum en uur in de toekomst.';
+  end if;
+
+  select c.id into v_court
+  from public.courts c
+  where c.venue_id = p_venue_id
+    and coalesce(c.is_active, true)
+    and not exists (
+      select 1 from public.matches m
+      where m.court_id = c.id
+        and m.id <> p_match_id
+        and m.scheduled_at is not null
+        and m.scheduled_at < p_scheduled_at + interval '90 minutes'
+        and m.scheduled_at + interval '90 minutes' > p_scheduled_at
+    )
+  order by c.name
+  limit 1;
+  if v_court is null then
+    raise exception 'Geen vrij plein op die locatie op dat moment. Kies een ander uur of een andere locatie.';
+  end if;
+
+  update public.matches
+  set scheduled_at = p_scheduled_at, court_id = v_court
+  where id = p_match_id;
+  return p_match_id;
+end;
+$$;
+grant execute on function public.update_lol_cup_match(uuid, timestamptz, uuid) to authenticated;
+
+create or replace function public.delete_lol_cup_match(p_match_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_match public.matches%rowtype;
+  v_home text;
+  v_away text;
+  v_when text;
+begin
+  select * into v_match from public.matches where id = p_match_id;
+  if v_match.id is null then
+    raise exception 'Wedstrijd niet gevonden.';
+  end if;
+  if not public.mag_wedstrijd_beheren(p_match_id) then
+    raise exception 'Alleen de kapitein van een betrokken ploeg of de beheerder kan deze wedstrijd verwijderen.';
+  end if;
+  if coalesce(v_match.score_status, 'planned') <> 'planned' then
+    raise exception 'Alleen een geplande wedstrijd zonder score kan verwijderd worden.';
+  end if;
+
+  select name into v_home from public.teams where id = v_match.home_team_id;
+  select name into v_away from public.teams where id = v_match.away_team_id;
+  v_when := case when v_match.scheduled_at is null then ''
+    else to_char(v_match.scheduled_at at time zone 'Europe/Brussels', 'DD/MM om HH24:MI') end;
+
+  -- Melding zonder match_id, anders verdwijnt ze mee met de wedstrijd.
+  insert into public.notification_events
+    (type, audience, home_team_id, away_team_id, title, body)
+  values ('match_cancelled', 'captains', v_match.home_team_id, v_match.away_team_id,
+    'Wedstrijd geannuleerd',
+    coalesce(v_home, 'Thuisploeg') || ' tegen ' || coalesce(v_away, 'uitploeg') ||
+    coalesce(' op ' || v_when, '') || ' gaat niet door.');
+
+  delete from public.match_comments where match_id = p_match_id;
+  delete from public.match_attendees where match_id = p_match_id;
+  delete from public.notification_events where match_id = p_match_id;
+  delete from public.matches where id = p_match_id;
+end;
+$$;
+grant execute on function public.delete_lol_cup_match(uuid) to authenticated;
