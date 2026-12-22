@@ -88,6 +88,15 @@ Deno.serve(async (req) => {
       attendeeIds = new Set((attendees ?? []).map((a) => a.user_id));
     }
 
+    // Beheerders (bv. nieuwe ploeg wacht op goedkeuring)
+    let adminIds = new Set<string>();
+    if (event.audience === "admins") {
+      const { data: admins } = await supabase
+        .from("lol_cup_admins")
+        .select("user_id");
+      adminIds = new Set((admins ?? []).map((a) => a.user_id));
+    }
+
     const { data: subscriptions } = await supabase
       .from("push_subscriptions")
       .select("*");
@@ -102,6 +111,8 @@ Deno.serve(async (req) => {
           return targetCaptainIds.has(sub.user_id);
         case "captains":
           return captainUserIds.has(sub.user_id);
+        case "admins":
+          return adminIds.has(sub.user_id);
         case "attendees_captains":
           return attendeeIds.has(sub.user_id) || captainUserIds.has(sub.user_id);
         default:
