@@ -1202,7 +1202,7 @@ window.lolPokePush = pokePushVerzender;
 async function laadMijnStatus() {
     const { data: sessieData } = await supabaseClient.auth.getSession();
     mijnGebruiker = sessieData?.session?.user || null;
-    const inschrijfEmailVeld = document.getElementById("inschrijf-email");
+    const inschrijfEmailVeld = document.getElementById("inschrijf-speleremail-0");
     if (inschrijfEmailVeld && mijnGebruiker?.email && !inschrijfEmailVeld.value) {
         inschrijfEmailVeld.value = mijnGebruiker.email;
     }
@@ -2053,10 +2053,11 @@ function herstelSpelers(prefix, bewaard) {
         };
         const naam = document.getElementById("inschrijf-naam").value.trim();
         const straat = document.getElementById("inschrijf-straat").value.trim();
-        const email = document.getElementById("inschrijf-email").value.trim();
         const { spelers: alleSpelers, kapiteinIndex } = leesSpelers("inschrijf", container);
         const spelers = alleSpelers.filter(speler => !speler.leeg);
-        if (!naam || !email) { toon("Vul de ploegnaam en het e-mailadres van de kapitein in."); return; }
+        const email = alleSpelers[kapiteinIndex]?.email || "";
+        if (!naam) { toon("Vul de naam van de ploeg in."); return; }
+        if (!email) { toon("Vul het e-mailadres van de kapitein in, bij de deelnemer die als kapitein is aangeduid."); return; }
         if (spelers.length < 3) { toon("Een ploeg heeft minstens 3 deelnemers nodig."); return; }
         if (spelers.some(speler => !speler.compleet)) { toon("Vul bij elke deelnemer zowel de voornaam als de achternaam in."); return; }
         if (spelers.some(speler => speler.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(speler.email))) { toon("Controleer de e-mailadressen van de deelnemers."); return; }
