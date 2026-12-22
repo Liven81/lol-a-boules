@@ -11,6 +11,7 @@ kalender: ["Wedstrijdkalender", "Ontdek wanneer en waar de ploegen spelen."],
 matches: ["Wedstrijdbeheer", "Plan en beheer de wedstrijden."],
 locaties: ["Onze speellocaties", "Ontdek onze pleinen en ontmoetingsplaatsen."],
 teams: ["De teams", "Leer de deelnemende teams kennen."],
+inschrijven: ["Ploeg inschrijven", "Doe mee aan LOL CUP 2027."],
 rules: ["Spelregels LOL CUP 2027", "Alle afspraken voor een eerlijke en sportieve competitie."],
 mijn: ["Mijn LOL CUP", "Scores, meldingen en toeschouwers."]
 };
@@ -32,6 +33,10 @@ Object.keys(views).forEach(name => {
     if (section) {
         section.classList.toggle("hidden", name !== selected);
     }
+});
+
+document.querySelectorAll("[data-ga-naar]").forEach(knop => {
+    knop.addEventListener("click", () => showView(knop.dataset.gaNaar));
 });
 
 document.querySelectorAll("nav [data-view]").forEach(button => {
@@ -1161,6 +1166,7 @@ const VAPID_PUBLIC_KEY = "BJPZvlGpcvpiQbYqFyJqdU5kUkTEzyNEY0PS7gmJKcDW1790PD0_74
 let mijnGebruiker = null;
 let mijnProfiel = null;
 let mijnKapiteinTeams = new Set();
+let mijnDeelnemerTeams = new Set();
 let wedstrijdInfo = new Map();      // match_id -> {wedstrijd, thuisNaam, uitNaam}
 let inschrijvingenPerWedstrijd = new Map();
 let reactiesPerWedstrijd = new Map();
@@ -1202,6 +1208,7 @@ async function laadMijnStatus() {
     }
     mijnProfiel = null;
     mijnKapiteinTeams = new Set();
+    mijnDeelnemerTeams = new Set();
 
     if (mijnGebruiker) {
         const { data: profiel } = await supabaseClient
@@ -1215,21 +1222,17 @@ async function laadMijnStatus() {
             mijnProfiel = { id: mijnGebruiker.id, display_name: mijnGebruiker.user_metadata.display_name };
         }
 
-        const { data: kapiteinVan } = await supabaseClient
+        // Koppel dit account aan een spelersrij als het e-mailadres
+        // overeenkomt met de inschrijving (kapitein of deelnemer).
+        await supabaseClient.rpc("link_lol_cup_player");
+        const { data: mijnSpelersrijen } = await supabaseClient
             .from("players")
-            .select("team_id")
-            .eq("user_id", mijnGebruiker.id)
-            .eq("is_captain", true);
-        (kapiteinVan || []).forEach(rij => mijnKapiteinTeams.add(rij.team_id));
-        if (!mijnKapiteinTeams.size) {
-            const { data: gekoppeld } = await supabaseClient.rpc("link_lol_cup_captain");
-            if (gekoppeld) {
-                const { data: opnieuw } = await supabaseClient
-                    .from("players").select("team_id")
-                    .eq("user_id", mijnGebruiker.id).eq("is_captain", true);
-                (opnieuw || []).forEach(rij => mijnKapiteinTeams.add(rij.team_id));
-            }
-        }
+            .select("team_id, is_captain")
+            .eq("user_id", mijnGebruiker.id);
+        mijnDeelnemerTeams = new Set((mijnSpelersrijen || []).map(rij => rij.team_id));
+        (mijnSpelersrijen || [])
+            .filter(rij => rij.is_captain)
+            .forEach(rij => mijnKapiteinTeams.add(rij.team_id));
     }
 
     const loginBlok = document.getElementById("mijn-login-blok");
@@ -1241,15 +1244,27 @@ async function laadMijnStatus() {
             document.getElementById("mijn-account-email").textContent =
                 mijnGebruiker.email || "";
             document.getElementById("mijn-account-rol").textContent =
-                mijnKapiteinTeams.size
-                    ? " · kapitein van " + mijnKapiteinTeams.size + " ploeg(en)"
-                    : " · toeschouwer";
+                beheerderIngelogd
+                    ? " · beheerder"
+                    : mijnKapiteinTeams.size
+                        ? " · kapitein van " + mijnKapiteinTeams.size + " ploeg(en)"
+                        : mijnDeelnemerTeams.size
+                            ? " · deelnemer"
+                            : " · toeschouwer";
             const naamVeld = document.getElementById("mijn-naam");
             if (naamVeld && mijnProfiel?.display_name) {
                 naamVeld.value = mijnProfiel.display_name;
             }
         }
     }
+
+    // Pagina's en kaarten per rol: kapiteins zien meer dan
+    // deelnemers, deelnemers meer dan toeschouwers.
+    document.querySelectorAll(".alleen-kapitein").forEach(el =>
+        el.classList.toggle("hidden", !mijnKapiteinTeams.size));
+    document.querySelectorAll(".alleen-deelnemer").forEach(el =>
+        el.classList.toggle("hidden", !mijnDeelnemerTeams.size));
+    if (mijnDeelnemerTeams.size) await laadMijnPloeg();
 
     await laadKapiteinTaken();
     if (window.lolLaadUitdaag) await window.lolLaadUitdaag();
@@ -2092,6 +2107,7 @@ function herstelSpelers(prefix, bewaard) {
                 p_captain_index: echteKapiteinIndex
             });
             if (error) throw error;
+            if (window.lolPokePush) window.lolPokePush();
             toon(`Bedankt! Ploeg “${naam}” is ingeschreven en wacht op goedkeuring door de organisatie. De kapitein krijgt daarna toegang met ${email}.`);
             formulier.reset();
             aantal = 3;
@@ -2734,3 +2750,26 @@ if (typeof window !== "undefined") window.LolDemoCore = LolDemoCore;
 })();
 
 laadKlassement();
+
+
+async function laadMijnPloeg() {
+    const inhoud = document.getElementById("mijn-ploeg-inhoud");
+    if (!inhoud || !mijnDeelnemerTeams.size) return;
+    const { data: ploegen } = await supabaseClient
+        .from("teams")
+        .select("id, name, street, status")
+        .in("id", [...mijnDeelnemerTeams]);
+    const { data: spelers } = await supabaseClient
+        .from("players")
+        .select("team_id, first_name, last_name, is_captain")
+        .in("team_id", [...mijnDeelnemerTeams])
+        .order("is_captain", { ascending: false });
+    inhoud.innerHTML = (ploegen || []).map(ploeg => {
+        const leden = (spelers || []).filter(speler => speler.team_id === ploeg.id);
+        const status = ploeg.status === "pending"
+            ? " · wacht op goedkeuring"
+            : ploeg.status === "rejected" ? " · afgekeurd" : "";
+        return `<p><strong>${escapeHtml(ploeg.name)}</strong>${ploeg.street ? " · " + escapeHtml(ploeg.street) : ""}${status}</p>
+            <ul>${leden.map(lid => `<li>${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}</li>`).join("")}</ul>`;
+    }).join("") || '<p class="muted">Geen ploeg gevonden.</p>';
+}
