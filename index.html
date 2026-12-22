@@ -73,6 +73,7 @@
   <button data-view="locaties" type="button">Locaties</button>
   <button data-view="teams" type="button">Teams</button>
   <button data-view="rules" type="button">Spelregels</button>
+  <button data-view="mijn" type="button">Mijn LOL CUP</button>
   <button data-view="matches" id="wedstrijdbeheer-nav" class="hidden" type="button">⚙ Wedstrijdbeheer</button>
 </nav>
 
@@ -262,6 +263,90 @@
 </section>
 
       
+<!-- MIJN LOL CUP: account, meldingen, kapiteinstaken, toeschouwers -->
+<section id="mijnView" class="panel hidden">
+  <div class="heading" style="margin-top:0">
+    <h2>Mijn LOL CUP</h2>
+    <p>Voor kapiteins en toeschouwers: scores ingeven en bevestigen, je inschrijven voor een wedstrijd, commentaar geven en meldingen ontvangen.</p>
+  </div>
+
+  <div class="mijn-grid">
+    <div class="mijn-kaart">
+      <h3>Hoe het werkt</h3>
+      <ol class="mijn-stappen">
+        <li><strong>Wedstrijd gepland?</strong> Wie meldingen aan heeft staan, krijgt een push zodra een wedstrijd wordt ingepland. In de wedstrijdkalender kan je je per wedstrijd inschrijven met “Ik kom kijken” en commentaar geven.</li>
+        <li><strong>Score ingeven:</strong> de kapitein van de uitdagende ploeg (de thuisploeg) geeft na de wedstrijd de score in.</li>
+        <li><strong>Bevestigen:</strong> de kapitein van de uitgedaagde ploeg krijgt een melding en bevestigt of betwist de score.</li>
+        <li><strong>Definitief:</strong> na bevestiging telt de score mee en krijgt iedereen met meldingen aan een push met de uitslag.</li>
+      </ol>
+      <p class="muted">Lezen kan iedereen. Inschrijven, commentaar geven, scores ingeven en meldingen ontvangen vraagt een account — dat maak je hieronder in één minuut met je e-mailadres, zonder wachtwoord.</p>
+    </div>
+
+    <div class="mijn-kaart">
+      <h3>Jouw account</h3>
+      <div id="mijn-login-blok">
+        <p class="muted">Vul je e-mailadres in en je krijgt een inloglink. Kapiteins gebruiken hetzelfde e-mailadres dat de organisatie aan hun team koppelt.</p>
+        <form id="mijn-login-form">
+          <div class="form-veld">
+            <label for="mijn-email">E-mailadres</label>
+            <input type="email" id="mijn-email" autocomplete="email" required>
+          </div>
+          <button type="submit" class="btn primary" id="mijn-login-knop">Stuur mij een inloglink</button>
+        </form>
+      </div>
+      <div id="mijn-account-blok" class="hidden">
+        <p>Ingelogd als <strong id="mijn-account-email"></strong><span id="mijn-account-rol" class="muted"></span></p>
+        <form id="mijn-naam-form">
+          <div class="form-veld">
+            <label for="mijn-naam">Naam die anderen zien bij je inschrijving en commentaar</label>
+            <input type="text" id="mijn-naam" maxlength="60" placeholder="bv. Lieven V.">
+          </div>
+          <button type="submit" class="btn secondary">Naam bewaren</button>
+          <button type="button" class="btn secondary" id="mijn-uitloggen">Uitloggen</button>
+        </form>
+      </div>
+      <p id="mijn-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
+    </div>
+
+    <div class="mijn-kaart">
+      <h3>Meldingen op dit toestel</h3>
+      <p class="muted" id="meldingen-status">Meldingen staan uit op dit toestel.</p>
+      <label class="mijn-check"><input type="checkbox" id="pref-planned" checked> Nieuwe wedstrijden (gepland of verplaatst)</label>
+      <label class="mijn-check"><input type="checkbox" id="pref-final" checked> Definitieve scores</label>
+      <p class="muted">Ben je kapitein, dan krijg je altijd een melding als er een score op jouw bevestiging wacht, zodra meldingen op dit toestel aan staan.</p>
+      <button type="button" class="btn primary" id="meldingen-knop">Meldingen aanzetten</button>
+      <p class="muted">Op iPhone werken meldingen alleen als je de app via “Zet op beginscherm” hebt geïnstalleerd en ze vanuit die app aanzet.</p>
+    </div>
+
+    <div class="mijn-kaart">
+      <h3>Voor kapiteins</h3>
+      <div id="kapitein-taken">
+        <p class="muted">Log in met het e-mailadres dat aan je team gekoppeld is. Wedstrijden waarvoor jij een score moet ingeven of bevestigen, verschijnen hier en in de wedstrijdkalender.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="mijn-kaart demo-kaart">
+    <h3>Voorbeeld: zo voelt de flow</h3>
+    <p class="muted">Dit is een voorbeeld met testploegen, om op de vergadering te tonen. Er wordt niets bewaard.</p>
+    <div class="demo-wedstrijd">
+      <div class="kalender-ploegen">
+        <div class="kalender-ploeg">De Bollekes</div>
+        <div class="kalender-tegen" id="demo-score">VS</div>
+        <div class="kalender-ploeg">Team LOL</div>
+      </div>
+      <p class="muted" id="demo-status">Status: wedstrijd gepland. Toeschouwers met meldingen aan hebben een push gekregen.</p>
+      <div class="demo-melding hidden" id="demo-melding" aria-live="polite"></div>
+      <div class="wedstrijd-acties">
+        <button type="button" class="btn secondary" id="demo-ingeven">1. Kapitein De Bollekes geeft 13–7 in</button>
+        <button type="button" class="btn secondary" id="demo-bevestigen" disabled>2. Kapitein Team LOL bevestigt</button>
+        <button type="button" class="btn secondary" id="demo-reset">Opnieuw</button>
+      </div>
+      <p class="muted">👀 6 toeschouwers ingeschreven · 💬 “Sterke worp in de laatste ronde!” — commentaar staat per wedstrijd in de kalender.</p>
+    </div>
+  </div>
+</section>
+
 <!-- SPELREGELS -->
 <section id="rulesView" class="panel hidden">
 
