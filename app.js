@@ -1969,32 +1969,65 @@ async function laadKlassement() {
 // ---------- Ploeg inschrijven (echt) ----------
 
 function spelerRijHtml(prefix, index, verplicht) {
-    return `<div class="speler-rij" data-speler-rij="${index}">
+    const ster = verplicht ? "" : " (optioneel)";
+    return `<fieldset class="speler-rij" data-speler-rij="${index}">
+        <legend>Deelnemer ${index + 1}${ster}</legend>
         <div class="form-veld">
-            <label for="${prefix}-speler-${index}">Deelnemer ${index + 1}${verplicht ? "" : " (optioneel)"}</label>
-            <input type="text" id="${prefix}-speler-${index}" maxlength="60" placeholder="Voor- en achternaam" ${verplicht ? "required" : ""}>
+            <label for="${prefix}-voornaam-${index}">Voornaam</label>
+            <input type="text" id="${prefix}-voornaam-${index}" maxlength="40" autocomplete="given-name" ${verplicht ? "required" : ""}>
+        </div>
+        <div class="form-veld">
+            <label for="${prefix}-achternaam-${index}">Achternaam</label>
+            <input type="text" id="${prefix}-achternaam-${index}" maxlength="60" autocomplete="family-name" ${verplicht ? "required" : ""}>
+        </div>
+        <div class="form-veld">
+            <label for="${prefix}-speleremail-${index}">E-mailadres (voor uitnodiging met QR-code)</label>
+            <input type="email" id="${prefix}-speleremail-${index}" maxlength="120" autocomplete="email" placeholder="naam@voorbeeld.be">
         </div>
         <label class="mijn-check speler-kapitein">
             <input type="radio" name="${prefix}-kapitein" value="${index}" ${index === 0 ? "checked" : ""}> kapitein
         </label>
-    </div>`;
+    </fieldset>`;
 }
 
 function leesSpelers(prefix, container) {
-    const namen = [];
+    const spelers = [];
     container.querySelectorAll("[data-speler-rij]").forEach(rij => {
-        const invoer = rij.querySelector("input[type='text']");
-        namen.push(invoer ? invoer.value.trim() : "");
+        const veld = (soort) => {
+            const invoer = rij.querySelector(`input[id^="${prefix}-${soort}-"]`);
+            return invoer ? invoer.value.trim() : "";
+        };
+        const voornaam = veld("voornaam");
+        const achternaam = veld("achternaam");
+        spelers.push({
+            first_name: voornaam,
+            last_name: achternaam,
+            email: veld("speleremail"),
+            volledig: `${voornaam} ${achternaam}`.trim(),
+            compleet: Boolean(voornaam && achternaam),
+            leeg: !voornaam && !achternaam && !veld("speleremail")
+        });
     });
     const kapiteinRadio = container.querySelector(`input[name="${prefix}-kapitein"]:checked`);
-    return { namen, kapiteinIndex: kapiteinRadio ? Number(kapiteinRadio.value) : 0 };
+    return {
+        spelers,
+        namen: spelers.map(speler => speler.volledig),
+        kapiteinIndex: kapiteinRadio ? Number(kapiteinRadio.value) : 0
+    };
 }
 
-function splitsNaam(volledig) {
-    const delen = volledig.split(/\s+/).filter(Boolean);
-    if (delen.length <= 1) return { first_name: delen[0] || "", last_name: "" };
-    return { first_name: delen[0], last_name: delen.slice(1).join(" ") };
+function herstelSpelers(prefix, bewaard) {
+    (bewaard.spelers || []).forEach((speler, i) => {
+        const zet = (soort, waarde) => {
+            const invoer = document.getElementById(`${prefix}-${soort}-${i}`);
+            if (invoer) invoer.value = waarde || "";
+        };
+        zet("voornaam", speler.first_name);
+        zet("achternaam", speler.last_name);
+        zet("speleremail", speler.email);
+    });
 }
+
 
 (function inschrijvenEcht() {
     const container = document.getElementById("inschrijf-spelers");
@@ -2005,10 +2038,7 @@ function splitsNaam(volledig) {
         const bewaard = leesSpelers("inschrijf", container);
         container.innerHTML = Array.from({ length: aantal }, (_, i) =>
             spelerRijHtml("inschrijf", i, i < 3)).join("");
-        bewaard.namen.forEach((naam, i) => {
-            const invoer = document.getElementById(`inschrijf-speler-${i}`);
-            if (invoer) invoer.value = naam;
-        });
+        herstelSpelers("inschrijf", bewaard);
         const radio = container.querySelector(
             `input[name="inschrijf-kapitein"][value="${Math.min(bewaard.kapiteinIndex, aantal - 1)}"]`);
         if (radio) radio.checked = true;
@@ -2030,12 +2060,14 @@ function splitsNaam(volledig) {
         const naam = document.getElementById("inschrijf-naam").value.trim();
         const straat = document.getElementById("inschrijf-straat").value.trim();
         const email = document.getElementById("inschrijf-email").value.trim();
-        const { namen, kapiteinIndex } = leesSpelers("inschrijf", container);
-        const spelers = namen.filter(Boolean);
+        const { spelers: alleSpelers, kapiteinIndex } = leesSpelers("inschrijf", container);
+        const spelers = alleSpelers.filter(speler => !speler.leeg);
         if (!naam || !email) { toon("Vul de ploegnaam en het e-mailadres van de kapitein in."); return; }
         if (spelers.length < 3) { toon("Een ploeg heeft minstens 3 deelnemers nodig."); return; }
-        if (!namen[kapiteinIndex]) { toon("De aangeduide kapitein heeft nog geen naam. Vul die in of kies een andere kapitein."); return; }
-        const echteKapiteinIndex = namen.slice(0, kapiteinIndex).filter(Boolean).length;
+        if (spelers.some(speler => !speler.compleet)) { toon("Vul bij elke deelnemer zowel de voornaam als de achternaam in."); return; }
+        if (spelers.some(speler => speler.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(speler.email))) { toon("Controleer de e-mailadressen van de deelnemers."); return; }
+        if (!alleSpelers[kapiteinIndex]?.compleet) { toon("De aangeduide kapitein heeft nog geen volledige naam. Vul die in of kies een andere kapitein."); return; }
+        const echteKapiteinIndex = alleSpelers.slice(0, kapiteinIndex).filter(speler => !speler.leeg).length;
         knop.disabled = true;
         knop.textContent = "Inschrijven...";
         try {
@@ -2043,7 +2075,7 @@ function splitsNaam(volledig) {
                 p_name: naam,
                 p_street: straat || null,
                 p_captain_email: email,
-                p_players: spelers.map(splitsNaam),
+                p_players: spelers.map(speler => ({ first_name: speler.first_name, last_name: speler.last_name, email: speler.email || null })),
                 p_captain_index: echteKapiteinIndex
             });
             if (error) throw error;
@@ -2240,16 +2272,21 @@ const LolDemoCore = (() => {
     }
 
     function schrijfPloegIn(state, { name, street, email, players, captainIndex }) {
-        const schoon = (players || []).map(n => String(n || "").trim()).filter(Boolean);
+        const schoon = (players || [])
+            .map(p => typeof p === "string"
+                ? { first_name: p.trim().split(/\s+/)[0] || "", last_name: p.trim().split(/\s+/).slice(1).join(" "), email: "" }
+                : { first_name: String(p.first_name || "").trim(), last_name: String(p.last_name || "").trim(), email: String(p.email || "").trim() })
+            .filter(p => p.first_name || p.last_name);
         if (!String(name || "").trim()) throw new Error("Geef de ploeg een naam.");
         if (state.teams.some(t => t.name.toLowerCase() === name.trim().toLowerCase()))
             throw new Error("Er bestaat al een ploeg met die naam.");
         if (schoon.length < 3) throw new Error("Een ploeg heeft minstens 3 deelnemers nodig.");
+        if (schoon.some(p => !p.first_name || !p.last_name)) throw new Error("Vul bij elke deelnemer zowel de voornaam als de achternaam in.");
         if (schoon.length > 6) throw new Error("Hoogstens 6 deelnemers per ploeg.");
         const team = {
             id: "t" + (++state.seq), name: name.trim(), street: (street || "").trim(),
             email: (email || "").trim(),
-            players: schoon.map((n, i) => ({ name: n, captain: i === captainIndex }))
+            players: schoon.map((p, i) => ({ name: `${p.first_name} ${p.last_name}`.trim(), email: p.email, captain: i === captainIndex }))
         };
         if (!team.players.some(p => p.captain)) team.players[0].captain = true;
         state.teams.push(team);
@@ -2566,10 +2603,7 @@ if (typeof window !== "undefined") window.LolDemoCore = LolDemoCore;
             const bewaard = leesSpelers("demo", document.getElementById("demo-spelers"));
             if (demoSpelersAantal < 6) demoSpelersAantal++;
             teken();
-            bewaard.namen.forEach((naam, i) => {
-                const invoer = document.getElementById(`demo-speler-${i}`);
-                if (invoer) invoer.value = naam;
-            });
+            herstelSpelers("demo", bewaard);
             const radio = wortel.querySelector(
                 `input[name="demo-kapitein"][value="${bewaard.kapiteinIndex}"]`);
             if (radio) radio.checked = true;
@@ -2578,9 +2612,11 @@ if (typeof window !== "undefined") window.LolDemoCore = LolDemoCore;
         document.getElementById("demo-inschrijf-form")?.addEventListener("submit", (event) => {
             event.preventDefault();
             try {
-                const { namen, kapiteinIndex } = leesSpelers("demo", document.getElementById("demo-spelers"));
-                if (!namen[kapiteinIndex]) throw new Error("De aangeduide kapitein heeft nog geen naam.");
-                const echteIndex = namen.slice(0, kapiteinIndex).filter(Boolean).length;
+                const { spelers: alleSpelers, kapiteinIndex } = leesSpelers("demo", document.getElementById("demo-spelers"));
+                if (!alleSpelers[kapiteinIndex]?.compleet) throw new Error("De aangeduide kapitein heeft nog geen volledige naam (voor- én achternaam).");
+                const namen = alleSpelers.filter(speler => !speler.leeg);
+                if (namen.some(speler => !speler.compleet)) throw new Error("Vul bij elke deelnemer zowel de voornaam als de achternaam in.");
+                const echteIndex = alleSpelers.slice(0, kapiteinIndex).filter(speler => !speler.leeg).length;
                 LolDemoCore.schrijfPloegIn(state, {
                     name: document.getElementById("demo-naam").value,
                     street: document.getElementById("demo-straat").value,
