@@ -119,18 +119,14 @@
         <h3>Klassement 2027</h3>
 
         <p class="muted">
-          Zodra teams en uitslagen zijn ingevoerd, verschijnt hier
-          het actuele klassement.
+          Alleen definitieve uitslagen (ingegeven door de uitdagende
+          kapitein en bevestigd door de uitgedaagde) tellen mee.
+          Sortering: gewonnen wedstrijden, daarna puntensaldo,
+          daarna gescoorde punten.
         </p>
 
-        <div class="empty">
-          <div class="empty-icon">📊</div>
-
-          <strong>Nog geen klassement</strong>
-
-          <p>
-            Er zijn nog geen teams of resultaten geregistreerd.
-          </p>
+        <div id="klassement-lijst">
+          <p class="muted">Het klassement wordt geladen...</p>
         </div>
       </section>
 
@@ -223,6 +219,15 @@
           </form>
         </div>
 
+        <div id="wachtende-ploegen-blok" class="hidden">
+          <div class="heading">
+            <h2>Inschrijvingen wachten op goedkeuring</h2>
+          </div>
+          <div id="wachtende-ploegen">
+            <p class="muted">Laden...</p>
+          </div>
+        </div>
+
         <div class="heading">
           <h2>Geplande wedstrijden</h2>
         </div>
@@ -245,6 +250,34 @@
 
     <div id="team-lijst">
       <p class="muted">De teams worden geladen...</p>
+    </div>
+
+    <div class="mijn-kaart inschrijf-kaart">
+      <h3>Ploeg inschrijven</h3>
+      <p class="muted">Schrijf je ploeg in met 3 tot 6 deelnemers en duid één kapitein aan. De organisatie keurt de inschrijving goed; daarna verschijnt je ploeg hierboven en kan de kapitein wedstrijden plannen en scores verwerken.</p>
+      <form id="inschrijf-form">
+        <div class="formulier-grid">
+          <div class="form-veld">
+            <label for="inschrijf-naam">Naam van de ploeg</label>
+            <input type="text" id="inschrijf-naam" maxlength="60" required placeholder="bv. De Bollekes">
+          </div>
+          <div class="form-veld">
+            <label for="inschrijf-straat">Straat (optioneel)</label>
+            <input type="text" id="inschrijf-straat" maxlength="80" placeholder="bv. Scheldebrugstraat">
+          </div>
+          <div class="form-veld">
+            <label for="inschrijf-email">E-mailadres van de kapitein</label>
+            <input type="email" id="inschrijf-email" autocomplete="email" required placeholder="kapitein@voorbeeld.be">
+          </div>
+        </div>
+        <p class="formulier-info">Deelnemers (minstens 3, hoogstens 6). Vink bij één deelnemer <strong>kapitein</strong> aan — dat is wie scores ingeeft of bevestigt en meldingen krijgt.</p>
+        <div id="inschrijf-spelers"></div>
+        <div class="wedstrijd-acties">
+          <button type="button" class="btn secondary klein" id="inschrijf-speler-erbij">+ Deelnemer toevoegen</button>
+        </div>
+        <p id="inschrijf-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
+        <button type="submit" class="btn primary" id="inschrijf-knop">Ploeg inschrijven</button>
+      </form>
     </div>
   </section>
 
@@ -324,26 +357,43 @@
         <p class="muted">Log in met het e-mailadres dat aan je team gekoppeld is. Wedstrijden waarvoor jij een score moet ingeven of bevestigen, verschijnen hier en in de wedstrijdkalender.</p>
       </div>
     </div>
+
+    <div class="mijn-kaart">
+      <h3>Wedstrijd plannen als kapitein</h3>
+      <div id="uitdaag-blok">
+        <p class="muted">Ben je kapitein van een goedgekeurde ploeg, dan kan je hier zelf een tegenstander uitdagen: kies ploeg, datum, uur en locatie. Er wordt automatisch een vrij speelplein toegewezen en toeschouwers met meldingen aan krijgen een push.</p>
+      </div>
+      <form id="uitdaag-form" class="hidden">
+        <div class="form-veld">
+          <label for="uitdaag-eigen">Jouw ploeg (uitdager)</label>
+          <select id="uitdaag-eigen" required></select>
+        </div>
+        <div class="form-veld">
+          <label for="uitdaag-tegen">Tegenstander (uitgedaagde)</label>
+          <select id="uitdaag-tegen" required></select>
+        </div>
+        <div class="form-veld">
+          <label for="uitdaag-datum">Datum</label>
+          <input type="date" id="uitdaag-datum" required>
+        </div>
+        <div class="form-veld">
+          <label for="uitdaag-uur">Startuur</label>
+          <select id="uitdaag-uur" required></select>
+        </div>
+        <div class="form-veld">
+          <label for="uitdaag-locatie">Speellocatie</label>
+          <select id="uitdaag-locatie" required></select>
+        </div>
+        <p id="uitdaag-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
+        <button type="submit" class="btn primary" id="uitdaag-knop">Wedstrijd plannen</button>
+      </form>
+    </div>
   </div>
 
-  <div class="mijn-kaart demo-kaart">
-    <h3>Voorbeeld: zo voelt de flow</h3>
-    <p class="muted">Dit is een voorbeeld met testploegen, om op de vergadering te tonen. Er wordt niets bewaard.</p>
-    <div class="demo-wedstrijd">
-      <div class="kalender-ploegen">
-        <div class="kalender-ploeg">De Bollekes</div>
-        <div class="kalender-tegen" id="demo-score">VS</div>
-        <div class="kalender-ploeg">Team LOL</div>
-      </div>
-      <p class="muted" id="demo-status">Status: wedstrijd gepland. Toeschouwers met meldingen aan hebben een push gekregen.</p>
-      <div class="demo-melding hidden" id="demo-melding" aria-live="polite"></div>
-      <div class="wedstrijd-acties">
-        <button type="button" class="btn secondary" id="demo-ingeven">1. Kapitein De Bollekes geeft 13–7 in</button>
-        <button type="button" class="btn secondary" id="demo-bevestigen" disabled>2. Kapitein Team LOL bevestigt</button>
-        <button type="button" class="btn secondary" id="demo-reset">Opnieuw</button>
-      </div>
-      <p class="muted">👀 6 toeschouwers ingeschreven · 💬 “Sterke worp in de laatste ronde!” — commentaar staat per wedstrijd in de kalender.</p>
-    </div>
+  <div class="mijn-kaart demo-kaart" id="demo">
+    <h3>Speel de volledige demo: van inschrijving tot klassement</h3>
+    <p class="muted">Alles van A tot Z op dit toestel, zonder server: ploeg inschrijven met deelnemers en kapitein, wedstrijd plannen, zogezegd spelen ronde per ronde, uitslag ingeven, bevestigen als andere kapitein en het klassement zien bewegen. De demo bewaart alleen op dit toestel en raakt de echte competitie niet. Ideaal om op de vergadering te tonen.</p>
+    <div id="demo-app"></div>
   </div>
 </section>
 
