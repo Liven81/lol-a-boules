@@ -1,12 +1,1 @@
-{
-  "name": "LOL à boules",
-  "short_name": "LOL à boules",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#202020",
-  "icons": [
-    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
-  ]
-}
+{"background_color":"#f7f7f2","description":"LOL CUP 2027: de petanquecompetitie waar straten, vrienden en buren samenkomen. Van straat tot plein, samen moet het LOL zijn!","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"images/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"images/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"images/icon-512.png","type":"image/png"}],"lang":"nl","name":"LOL CUP 2027","scope":"./","short_name":"LOL CUP","start_url":"./","theme_color":"#f7f7f2"}
