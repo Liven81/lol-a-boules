@@ -312,19 +312,68 @@
         <li><strong>Bevestigen:</strong> de kapitein van de uitgedaagde ploeg krijgt een melding en bevestigt of betwist de score.</li>
         <li><strong>Definitief:</strong> na bevestiging telt de score mee en krijgt iedereen met meldingen aan een push met de uitslag.</li>
       </ol>
-      <p class="muted">Lezen kan iedereen. Inschrijven, commentaar geven, scores ingeven en meldingen ontvangen vraagt een account — dat maak je hieronder in één minuut met je e-mailadres, zonder wachtwoord.</p>
+      <p class="muted">Lezen kan iedereen. Inschrijven, commentaar geven, scores ingeven en meldingen ontvangen vraagt een account — dat maak je hieronder in één minuut met je e-mailadres en een wachtwoord.</p>
     </div>
 
     <div class="mijn-kaart">
       <h3>Jouw account</h3>
       <div id="mijn-login-blok">
-        <p class="muted">Vul je e-mailadres in en je krijgt een inloglink. Kapiteins gebruiken hetzelfde e-mailadres dat de organisatie aan hun team koppelt.</p>
+        <p class="muted">Log in met je e-mailadres en wachtwoord. Nog geen account? Maak er een aan. Kapiteins gebruiken hetzelfde e-mailadres dat bij de ploeginschrijving is opgegeven. Je wachtwoord wordt versleuteld (gehasht) bewaard door Supabase; de organisatie kan het niet zien.</p>
+        <div class="wedstrijd-acties" role="tablist" aria-label="Account">
+          <button type="button" class="btn secondary klein" data-auth-tab="inloggen">Inloggen</button>
+          <button type="button" class="btn secondary klein" data-auth-tab="registreren">Account maken</button>
+          <button type="button" class="btn secondary klein" data-auth-tab="vergeten">Wachtwoord vergeten</button>
+        </div>
         <form id="mijn-login-form">
           <div class="form-veld">
             <label for="mijn-email">E-mailadres</label>
             <input type="email" id="mijn-email" autocomplete="email" required>
           </div>
-          <button type="submit" class="btn primary" id="mijn-login-knop">Stuur mij een inloglink</button>
+          <div class="form-veld">
+            <label for="mijn-wachtwoord">Wachtwoord</label>
+            <input type="password" id="mijn-wachtwoord" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn primary" id="mijn-login-knop">Inloggen</button>
+        </form>
+        <form id="mijn-registreer-form" class="hidden">
+          <div class="form-veld">
+            <label for="registreer-naam">Naam die anderen zien</label>
+            <input type="text" id="registreer-naam" autocomplete="name" maxlength="60" required placeholder="bv. Lieven V.">
+          </div>
+          <div class="form-veld">
+            <label for="registreer-email">E-mailadres</label>
+            <input type="email" id="registreer-email" autocomplete="email" required>
+          </div>
+          <div class="form-veld">
+            <label for="registreer-wachtwoord">Kies een wachtwoord (minstens 8 tekens)</label>
+            <input type="password" id="registreer-wachtwoord" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="form-veld">
+            <label for="registreer-wachtwoord2">Herhaal het wachtwoord</label>
+            <input type="password" id="registreer-wachtwoord2" autocomplete="new-password" minlength="8" required>
+          </div>
+          <button type="submit" class="btn primary" id="registreer-knop">Account maken</button>
+        </form>
+        <form id="mijn-vergeten-form" class="hidden">
+          <div class="form-veld">
+            <label for="vergeten-email">E-mailadres van je account</label>
+            <input type="email" id="vergeten-email" autocomplete="email" required>
+          </div>
+          <button type="submit" class="btn primary" id="vergeten-knop">Stuur herstelmail</button>
+        </form>
+      </div>
+      <div id="mijn-nieuw-wachtwoord-blok" class="hidden">
+        <p class="muted">Je bent via de herstelmail binnen. Kies nu een nieuw wachtwoord.</p>
+        <form id="mijn-nieuw-wachtwoord-form">
+          <div class="form-veld">
+            <label for="nieuw-wachtwoord">Nieuw wachtwoord (minstens 8 tekens)</label>
+            <input type="password" id="nieuw-wachtwoord" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="form-veld">
+            <label for="nieuw-wachtwoord2">Herhaal het nieuwe wachtwoord</label>
+            <input type="password" id="nieuw-wachtwoord2" autocomplete="new-password" minlength="8" required>
+          </div>
+          <button type="submit" class="btn primary">Nieuw wachtwoord bewaren</button>
         </form>
       </div>
       <div id="mijn-account-blok" class="hidden">
