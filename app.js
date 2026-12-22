@@ -11,7 +11,8 @@ kalender: ["Wedstrijdkalender", "Ontdek wanneer en waar de ploegen spelen."],
 matches: ["Wedstrijdbeheer", "Plan en beheer de wedstrijden."],
 locaties: ["Onze speellocaties", "Ontdek onze pleinen en ontmoetingsplaatsen."],
 teams: ["De teams", "Leer de deelnemende teams kennen."],
-rules: ["Spelregels LOL CUP 2027", "Alle afspraken voor een eerlijke en sportieve competitie."]
+rules: ["Spelregels LOL CUP 2027", "Alle afspraken voor een eerlijke en sportieve competitie."],
+mijn: ["Mijn LOL CUP", "Scores, meldingen en toeschouwers."]
 };
 
 
@@ -155,10 +156,14 @@ adminButton.addEventListener("click", async () => {
         return;
     }
 
-    // Een bestaande login zonder beheerdersrechten opruimen
+    // Een bestaande login zonder beheerdersrechten (kapitein of
+    // toeschouwer) niet stilzwijgend uitloggen
     const { data: sessieData } = await supabaseClient.auth.getSession();
 
     if (sessieData?.session) {
+        if (!confirm("Je bent ingelogd als kapitein/toeschouwer. Uitloggen om als beheerder in te loggen?")) {
+            return;
+        }
         await supabaseClient.auth.signOut();
     }
 
@@ -257,23 +262,35 @@ try {
         return;
     }
 
-    const { data: wedstrijden, error: wedstrijdenFout } =
-        await supabaseClient
+    // Met scorevelden als de score-database geïnstalleerd is,
+    // anders terugvallen op de basisvelden
+    let wedstrijdenResultaat = await supabaseClient
+        .from("matches")
+        .select(`
+            id, competition_id, home_team_id, away_team_id,
+            scheduled_at, court_id, public_welcome, public_note,
+            challenger_team_id, score_status, home_score, away_score
+        `)
+        .eq("competition_id", competitie.id)
+        .not("scheduled_at", "is", null)
+        .not("court_id", "is", null)
+        .order("scheduled_at", { ascending: true });
+
+    if (wedstrijdenResultaat.error) {
+        wedstrijdenResultaat = await supabaseClient
             .from("matches")
             .select(`
-                id,
-                competition_id,
-                home_team_id,
-                away_team_id,
-                scheduled_at,
-                court_id,
-                public_welcome,
-                public_note
+                id, competition_id, home_team_id, away_team_id,
+                scheduled_at, court_id, public_welcome, public_note
             `)
             .eq("competition_id", competitie.id)
             .not("scheduled_at", "is", null)
             .not("court_id", "is", null)
             .order("scheduled_at", { ascending: true });
+    }
+
+    const wedstrijden = wedstrijdenResultaat.data;
+    const wedstrijdenFout = wedstrijdenResultaat.error;
 
     if (wedstrijdenFout) throw wedstrijdenFout;
 
@@ -425,9 +442,27 @@ try {
                     ${welkom}
                     ${opmerking}
                 </div>
+
+                <div class="wedstrijd-score" data-score-voor="${wedstrijd.id}"></div>
+
+                <div class="wedstrijd-acties">
+                    <button type="button" class="btn secondary klein" data-actie="inschrijven" data-match="${wedstrijd.id}">👀 Ik kom kijken</button>
+                    <button type="button" class="btn secondary klein" data-actie="reacties" data-match="${wedstrijd.id}">💬 Reacties</button>
+                    <span class="muted" data-tellers="${wedstrijd.id}"></span>
+                </div>
+
+                <div class="wedstrijd-detail hidden" data-detail="${wedstrijd.id}"></div>
             </article>
         `;
     }).join("");
+
+    if (window.lolWedstrijdKaartenKlaar) {
+        window.lolWedstrijdKaartenKlaar(wedstrijden.map(wedstrijd => ({
+            wedstrijd,
+            thuisNaam: teamsPerId.get(wedstrijd.home_team_id)?.name || "Thuisploeg",
+            uitNaam: teamsPerId.get(wedstrijd.away_team_id)?.name || "Uitploeg"
+        })));
+    }
 
 } catch (error) {
     console.error("Fout bij laden wedstrijdkalender:", error);
@@ -989,6 +1024,10 @@ document.getElementById("wedstrijd-form")?.addEventListener(
                 )
             );
 
+            // Toeschouwers en kapiteins melden dat er een wedstrijd gepland is
+            if (window.lolPokePush) window.lolPokePush();
+            laadWedstrijdkalender();
+
             formulier.reset();
 
             if (beschikbaarheidInfo) {
@@ -1097,3 +1136,603 @@ loginFormulier.addEventListener("submit", async (event) => {
 });
 laadWedstrijdkalender();
 showView("overview");
+
+// ========================================
+// Mijn LOL CUP: account, meldingen, scores, toeschouwers
+// ========================================
+//
+// Scoreflow: de kapitein van de uitdagende ploeg (thuisploeg, of
+// challenger_team_id als dat gezet is) geeft de score in, de kapitein
+// van de uitgedaagde ploeg bevestigt of betwist. Pas na bevestiging
+// is de score definitief.
+// Pushmeldingen: wedstrijd gepland/verplaatst, score ingegeven
+// (alleen uitgedaagde kapitein), score definitief, score betwist.
+// De verzender is de Supabase Edge Function "send-push"; zie
+// supabase/ in de repo voor SQL, functie en installatie-instructies.
+
+// Publieke VAPID-sleutel (mag in de code staan). Vul in na het
+// genereren van het sleutelpaar; de private sleutel blijft alleen
+// in de Supabase-secrets. Zolang dit leeg is, toont de app dat
+// meldingen nog niet geactiveerd zijn.
+const VAPID_PUBLIC_KEY = "";
+
+let mijnGebruiker = null;
+let mijnProfiel = null;
+let mijnKapiteinTeams = new Set();
+let wedstrijdInfo = new Map();      // match_id -> {wedstrijd, thuisNaam, uitNaam}
+let inschrijvingenPerWedstrijd = new Map();
+let reactiesPerWedstrijd = new Map();
+let toeschouwersActief = true;      // false als de tabellen nog niet bestaan
+
+function toonMijnMelding(bericht) {
+    const melding = document.getElementById("mijn-melding");
+    if (!melding) return;
+    melding.textContent = bericht;
+    melding.classList.remove("hidden");
+}
+
+function mijnWeergavenaam() {
+    if (mijnProfiel?.display_name) return mijnProfiel.display_name;
+    if (mijnGebruiker?.email) return mijnGebruiker.email.split("@")[0];
+    return "Toeschouwer";
+}
+
+// De Edge Function laten controleren of er meldingen klaarstaan.
+// Veilig om vaak aan te roepen: ze verstuurt alleen gebeurtenissen
+// die de database zelf heeft aangemaakt en nog niet verstuurd zijn.
+async function pokePushVerzender() {
+    try {
+        await supabaseClient.functions.invoke("send-push", { body: {} });
+    } catch (fout) {
+        console.warn("Push-verzender niet bereikbaar:", fout);
+    }
+}
+window.lolPokePush = pokePushVerzender;
+
+// ---------- Account ----------
+
+async function laadMijnStatus() {
+    const { data: sessieData } = await supabaseClient.auth.getSession();
+    mijnGebruiker = sessieData?.session?.user || null;
+    mijnProfiel = null;
+    mijnKapiteinTeams = new Set();
+
+    if (mijnGebruiker) {
+        const { data: profiel } = await supabaseClient
+            .from("profiles")
+            .select("id, display_name")
+            .eq("id", mijnGebruiker.id)
+            .maybeSingle();
+        mijnProfiel = profiel || null;
+
+        const { data: kapiteinVan } = await supabaseClient
+            .from("players")
+            .select("team_id")
+            .eq("user_id", mijnGebruiker.id)
+            .eq("is_captain", true);
+        (kapiteinVan || []).forEach(rij => mijnKapiteinTeams.add(rij.team_id));
+    }
+
+    const loginBlok = document.getElementById("mijn-login-blok");
+    const accountBlok = document.getElementById("mijn-account-blok");
+    if (loginBlok && accountBlok) {
+        loginBlok.classList.toggle("hidden", !!mijnGebruiker);
+        accountBlok.classList.toggle("hidden", !mijnGebruiker);
+        if (mijnGebruiker) {
+            document.getElementById("mijn-account-email").textContent =
+                mijnGebruiker.email || "";
+            document.getElementById("mijn-account-rol").textContent =
+                mijnKapiteinTeams.size
+                    ? " · kapitein van " + mijnKapiteinTeams.size + " ploeg(en)"
+                    : " · toeschouwer";
+            const naamVeld = document.getElementById("mijn-naam");
+            if (naamVeld && mijnProfiel?.display_name) {
+                naamVeld.value = mijnProfiel.display_name;
+            }
+        }
+    }
+
+    await laadKapiteinTaken();
+    await werkMeldingenStatusBij();
+    if (wedstrijdInfo.size) {
+        await laadWedstrijdTellers();
+        tekenAlleScoreBlokken();
+    }
+}
+
+document.getElementById("mijn-login-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = document.getElementById("mijn-email").value.trim();
+    const knop = document.getElementById("mijn-login-knop");
+    knop.disabled = true;
+    const { error } = await supabaseClient.auth.signInWithOtp({
+        email,
+        options: {
+            emailRedirectTo: window.location.origin + window.location.pathname + "#mijn"
+        }
+    });
+    knop.disabled = false;
+    toonMijnMelding(error
+        ? "Inloglink versturen mislukt. Controleer je e-mailadres en probeer opnieuw."
+        : "Check je mailbox: er is een inloglink onderweg naar " + email + ".");
+});
+
+document.getElementById("mijn-naam-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!mijnGebruiker) return;
+    const naam = document.getElementById("mijn-naam").value.trim();
+    const { error } = await supabaseClient
+        .from("profiles")
+        .upsert({ id: mijnGebruiker.id, display_name: naam });
+    if (error) {
+        toonMijnMelding("Naam bewaren mislukt. Is de nieuwe database al geïnstalleerd?");
+        return;
+    }
+    mijnProfiel = { id: mijnGebruiker.id, display_name: naam };
+    toonMijnMelding("Naam bewaard.");
+});
+
+document.getElementById("mijn-uitloggen")?.addEventListener("click", async () => {
+    await supabaseClient.auth.signOut();
+    await controleerBeheerder();
+    await laadMijnStatus();
+    toonMijnMelding("Je bent uitgelogd.");
+});
+
+supabaseClient.auth.onAuthStateChange(() => {
+    laadMijnStatus();
+});
+
+// ---------- Pushmeldingen ----------
+
+function vapidSleutelNaarBytes(base64) {
+    const padding = "=".repeat((4 - base64.length % 4) % 4);
+    const raw = atob((base64 + padding).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(raw, teken => teken.charCodeAt(0));
+}
+
+async function huidigePushInschrijving() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+    const registratie = await navigator.serviceWorker.ready;
+    return registratie.pushManager.getSubscription();
+}
+
+async function werkMeldingenStatusBij() {
+    const status = document.getElementById("meldingen-status");
+    const knop = document.getElementById("meldingen-knop");
+    if (!status || !knop) return;
+
+    if (!VAPID_PUBLIC_KEY) {
+        status.textContent = "Meldingen zijn nog niet geactiveerd door de organisatie (installatie in Supabase loopt nog).";
+        knop.disabled = true;
+        return;
+    }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        status.textContent = "Dit toestel of deze browser ondersteunt geen pushmeldingen. Op iPhone moet je de app eerst via “Zet op beginscherm” installeren en ze van daaruit openen.";
+        knop.disabled = true;
+        return;
+    }
+    if (!mijnGebruiker) {
+        status.textContent = "Log eerst in hierboven, dan kan je meldingen aanzetten op dit toestel.";
+        knop.disabled = true;
+        knop.textContent = "Meldingen aanzetten";
+        return;
+    }
+    const inschrijving = await huidigePushInschrijving();
+    knop.disabled = false;
+    if (inschrijving && Notification.permission === "granted") {
+        status.textContent = "Meldingen staan aan op dit toestel.";
+        knop.textContent = "Meldingen uitzetten";
+    } else {
+        status.textContent = "Meldingen staan uit op dit toestel.";
+        knop.textContent = "Meldingen aanzetten";
+    }
+}
+
+async function bewaarPushVoorkeuren(inschrijving) {
+    if (!mijnGebruiker || !inschrijving) return;
+    const sleutels = inschrijving.toJSON().keys || {};
+    const { error } = await supabaseClient
+        .from("push_subscriptions")
+        .upsert({
+            user_id: mijnGebruiker.id,
+            endpoint: inschrijving.endpoint,
+            p256dh: sleutels.p256dh,
+            auth: sleutels.auth,
+            notify_planned: document.getElementById("pref-planned").checked,
+            notify_final: document.getElementById("pref-final").checked,
+            user_agent: navigator.userAgent
+        }, { onConflict: "endpoint" });
+    if (error) throw error;
+}
+
+document.getElementById("meldingen-knop")?.addEventListener("click", async () => {
+    try {
+        const bestaande = await huidigePushInschrijving();
+        if (bestaande && Notification.permission === "granted") {
+            await supabaseClient
+                .from("push_subscriptions")
+                .delete()
+                .eq("endpoint", bestaande.endpoint);
+            await bestaande.unsubscribe();
+            toonMijnMelding("Meldingen staan uit op dit toestel.");
+        } else {
+            const toestemming = await Notification.requestPermission();
+            if (toestemming !== "granted") {
+                toonMijnMelding("Geen toestemming voor meldingen. Je kan dit later aanzetten in de instellingen van je toestel.");
+                return;
+            }
+            const registratie = await navigator.serviceWorker.ready;
+            const inschrijving = await registratie.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: vapidSleutelNaarBytes(VAPID_PUBLIC_KEY)
+            });
+            await bewaarPushVoorkeuren(inschrijving);
+            toonMijnMelding("Meldingen staan aan op dit toestel.");
+        }
+    } catch (fout) {
+        console.error("Meldingen instellen mislukt:", fout);
+        toonMijnMelding("Meldingen instellen mislukt. Probeer opnieuw of controleer de installatie in Supabase.");
+    }
+    await werkMeldingenStatusBij();
+});
+
+["pref-planned", "pref-final"].forEach(id => {
+    document.getElementById(id)?.addEventListener("change", async () => {
+        const inschrijving = await huidigePushInschrijving();
+        if (inschrijving) {
+            try { await bewaarPushVoorkeuren(inschrijving); } catch (fout) { console.warn(fout); }
+        }
+    });
+});
+
+// ---------- Kapiteinstaken ----------
+
+async function laadKapiteinTaken() {
+    const blok = document.getElementById("kapitein-taken");
+    if (!blok) return;
+    if (!mijnGebruiker) return;
+    if (!mijnKapiteinTeams.size) {
+        blok.innerHTML = '<p class="muted">Dit account is (nog) niet als kapitein aan een ploeg gekoppeld. De organisatie koppelt kapiteins aan hun team; daarna verschijnen je taken hier.</p>';
+        return;
+    }
+    const teamIds = [...mijnKapiteinTeams];
+    const { data: wedstrijden, error } = await supabaseClient
+        .from("matches")
+        .select("id, home_team_id, away_team_id, challenger_team_id, scheduled_at, score_status, home_score, away_score")
+        .or(`home_team_id.in.(${teamIds.join(",")}),away_team_id.in.(${teamIds.join(",")})`)
+        .in("score_status", ["planned", "submitted", "disputed"])
+        .order("scheduled_at", { ascending: true });
+    if (error) {
+        blok.innerHTML = '<p class="muted">Taken laden lukt nog niet — de score-database is waarschijnlijk nog niet geïnstalleerd in Supabase.</p>';
+        return;
+    }
+    const taken = (wedstrijden || []).filter(w => {
+        const uitdager = w.challenger_team_id || w.home_team_id;
+        const uitgedaagde = uitdager === w.home_team_id ? w.away_team_id : w.home_team_id;
+        return (w.score_status === "planned" || w.score_status === "disputed")
+            ? mijnKapiteinTeams.has(uitdager)
+            : mijnKapiteinTeams.has(uitgedaagde);
+    });
+    if (!taken.length) {
+        blok.innerHTML = '<p class="muted">Geen openstaande taken. Scores ingeven en bevestigen doe je in de wedstrijdkalender bij de wedstrijd zelf.</p>';
+        return;
+    }
+    blok.innerHTML = "<ul class=\"mijn-taken\">" + taken.map(w => {
+        const uitdager = w.challenger_team_id || w.home_team_id;
+        const tekst = w.score_status === "submitted"
+            ? `Score ${w.home_score}–${w.away_score} bevestigen of betwisten`
+            : (w.score_status === "disputed" ? "Betwiste score opnieuw ingeven" : "Score ingeven");
+        return `<li>${escapeHtml(tekst)} <button type="button" class="btn secondary klein" data-ga-kalender="1">Naar de kalender</button></li>`;
+    }).join("") + "</ul>";
+    blok.querySelectorAll("[data-ga-kalender]").forEach(knop =>
+        knop.addEventListener("click", () => showView("kalender")));
+}
+
+// ---------- Wedstrijdkaarten: score, inschrijven, reacties ----------
+
+window.lolWedstrijdKaartenKlaar = function (lijst) {
+    wedstrijdInfo = new Map(lijst.map(item => [item.wedstrijd.id, item]));
+    laadWedstrijdTellers().then(tekenAlleScoreBlokken);
+};
+
+async function laadWedstrijdTellers() {
+    const ids = [...wedstrijdInfo.keys()];
+    if (!ids.length) return;
+    inschrijvingenPerWedstrijd = new Map();
+    reactiesPerWedstrijd = new Map();
+
+    const { data: inschrijvingen, error: inschrijfFout } = await supabaseClient
+        .from("match_attendees")
+        .select("match_id, user_id, display_name")
+        .in("match_id", ids);
+    const { data: reacties, error: reactieFout } = await supabaseClient
+        .from("match_comments")
+        .select("match_id")
+        .in("match_id", ids)
+        .eq("is_deleted", false);
+
+    toeschouwersActief = !inschrijfFout && !reactieFout;
+    (inschrijvingen || []).forEach(rij => {
+        if (!inschrijvingenPerWedstrijd.has(rij.match_id)) inschrijvingenPerWedstrijd.set(rij.match_id, []);
+        inschrijvingenPerWedstrijd.get(rij.match_id).push(rij);
+    });
+    (reacties || []).forEach(rij => {
+        reactiesPerWedstrijd.set(rij.match_id, (reactiesPerWedstrijd.get(rij.match_id) || 0) + 1);
+    });
+
+    ids.forEach(id => {
+        const tellers = document.querySelector(`[data-tellers="${id}"]`);
+        if (tellers) {
+            tellers.textContent = toeschouwersActief
+                ? `👀 ${(inschrijvingenPerWedstrijd.get(id) || []).length} ingeschreven · 💬 ${reactiesPerWedstrijd.get(id) || 0} reacties`
+                : "Toeschouwerssectie nog niet geactiveerd";
+        }
+        const knop = document.querySelector(`[data-actie="inschrijven"][data-match="${id}"]`);
+        if (knop && mijnGebruiker) {
+            const ikKom = (inschrijvingenPerWedstrijd.get(id) || [])
+                .some(rij => rij.user_id === mijnGebruiker.id);
+            knop.textContent = ikKom ? "✓ Je komt kijken" : "👀 Ik kom kijken";
+        }
+    });
+}
+
+function scoreTekst(w) {
+    return (w.home_score === null || w.home_score === undefined)
+        ? "" : `${w.home_score}–${w.away_score}`;
+}
+
+function tekenScoreBlok(id) {
+    const blok = document.querySelector(`[data-score-voor="${id}"]`);
+    const item = wedstrijdInfo.get(id);
+    if (!blok || !item) return;
+    const w = item.wedstrijd;
+    if (!w.score_status) { blok.innerHTML = ""; return; }
+
+    const uitdager = w.challenger_team_id || w.home_team_id;
+    const uitgedaagde = uitdager === w.home_team_id ? w.away_team_id : w.home_team_id;
+    const uitdagerNaam = uitdager === w.home_team_id ? item.thuisNaam : item.uitNaam;
+    const uitgedaagdeNaam = uitgedaagde === w.home_team_id ? item.thuisNaam : item.uitNaam;
+    const ikBenUitdager = mijnKapiteinTeams.has(uitdager);
+    const ikBenUitgedaagde = mijnKapiteinTeams.has(uitgedaagde);
+
+    let html = "";
+    if (w.score_status === "confirmed") {
+        html = `<strong>Definitief: ${escapeHtml(item.thuisNaam)} ${scoreTekst(w)} ${escapeHtml(item.uitNaam)}</strong>`;
+    } else if (w.score_status === "submitted") {
+        html = `<strong>Score ingegeven: ${scoreTekst(w)}</strong> <span class="muted">Wacht op bevestiging van de kapitein van ${escapeHtml(uitgedaagdeNaam)}.</span>`;
+        if (ikBenUitgedaagde) {
+            html += `<div class="wedstrijd-acties">
+                <button type="button" class="btn primary klein" data-actie="bevestigen" data-match="${id}">Score bevestigen</button>
+                <button type="button" class="btn secondary klein" data-actie="betwisten" data-match="${id}">Betwisten</button>
+            </div>`;
+        }
+    } else if (w.score_status === "disputed") {
+        html = `<strong>Score betwist: ${scoreTekst(w)}</strong> <span class="muted">De organisatie beslist, of de kapitein van ${escapeHtml(uitdagerNaam)} geeft een gecorrigeerde score in.</span>`;
+        if (ikBenUitdager) html += scoreFormulier(id, item);
+    } else {
+        html = `<span class="muted">Nog geen score. De kapitein van ${escapeHtml(uitdagerNaam)} geeft ze in na de wedstrijd.</span>`;
+        if (ikBenUitdager) html += scoreFormulier(id, item);
+    }
+    blok.innerHTML = html;
+}
+
+function scoreFormulier(id, item) {
+    return `<form class="score-formulier" data-score-form="${id}">
+        <label>${escapeHtml(item.thuisNaam)} <input type="number" name="thuis" min="0" max="13" required></label>
+        <span>–</span>
+        <label><input type="number" name="uit" min="0" max="13" required> ${escapeHtml(item.uitNaam)}</label>
+        <button type="submit" class="btn primary klein">Score ingeven</button>
+        <span class="muted">Winnaar haalt 13.</span>
+    </form>`;
+}
+
+function tekenAlleScoreBlokken() {
+    wedstrijdInfo.forEach((item, id) => tekenScoreBlok(id));
+}
+
+async function verversWedstrijd(id) {
+    const { data } = await supabaseClient
+        .from("matches")
+        .select("id, home_team_id, away_team_id, challenger_team_id, scheduled_at, court_id, score_status, home_score, away_score")
+        .eq("id", id)
+        .maybeSingle();
+    if (data && wedstrijdInfo.has(id)) {
+        wedstrijdInfo.get(id).wedstrijd = data;
+        tekenScoreBlok(id);
+    }
+    await laadKapiteinTaken();
+}
+
+async function toonWedstrijdDetail(id) {
+    const detail = document.querySelector(`[data-detail="${id}"]`);
+    if (!detail) return;
+    if (!detail.classList.contains("hidden")) {
+        detail.classList.add("hidden");
+        return;
+    }
+    detail.classList.remove("hidden");
+
+    if (!toeschouwersActief) {
+        detail.innerHTML = '<p class="muted">De toeschouwerssectie is nog niet geactiveerd in Supabase. Na installatie kan je je hier inschrijven en commentaar geven.</p>';
+        return;
+    }
+
+    const inschrijvingen = inschrijvingenPerWedstrijd.get(id) || [];
+    const namen = inschrijvingen.map(rij => escapeHtml(rij.display_name || "Toeschouwer")).join(", ");
+
+    const { data: reacties } = await supabaseClient
+        .from("match_comments")
+        .select("id, user_id, display_name, body, created_at")
+        .eq("match_id", id)
+        .eq("is_deleted", false)
+        .order("created_at", { ascending: true });
+
+    const reactieHtml = (reacties || []).map(reactie => `
+        <div class="reactie">
+            <strong>${escapeHtml(reactie.display_name || "Toeschouwer")}</strong>
+            <span class="muted">${new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" }).format(new Date(reactie.created_at))}</span>
+            <p>${escapeHtml(reactie.body)}</p>
+            ${mijnGebruiker && reactie.user_id === mijnGebruiker.id
+                ? `<button type="button" class="reactie-verwijder" data-actie="reactie-verwijderen" data-reactie="${reactie.id}" data-match="${id}">Verwijder mijn reactie</button>`
+                : ""}
+        </div>`).join("");
+
+    detail.innerHTML = `
+        <p><strong>Toeschouwers (${inschrijvingen.length})</strong>${namen ? ": " + namen : " — nog niemand ingeschreven. Wees de eerste!"}</p>
+        <div class="reacties">${reactieHtml || '<p class="muted">Nog geen reacties op deze wedstrijd.</p>'}</div>
+        ${mijnGebruiker
+            ? `<form class="reactie-formulier" data-reactie-form="${id}">
+                   <input type="text" name="tekst" maxlength="500" placeholder="Geef commentaar op deze wedstrijd…" required>
+                   <button type="submit" class="btn secondary klein">Plaats reactie</button>
+               </form>`
+            : `<p class="muted">Log in via <button type="button" class="tekstknop" data-actie="login">Mijn LOL CUP</button> om je in te schrijven of commentaar te geven.</p>`}
+    `;
+}
+
+// Eén klik- en submit-afhandeling voor alle wedstrijdkaarten
+document.getElementById("kalender-lijst")?.addEventListener("click", async (event) => {
+    const knop = event.target.closest("[data-actie]");
+    if (!knop) return;
+    const actie = knop.dataset.actie;
+    const id = knop.dataset.match;
+
+    if (actie === "login") { showView("mijn"); return; }
+    if (actie === "reacties") { await toonWedstrijdDetail(id); return; }
+
+    if (!mijnGebruiker) {
+        showView("mijn");
+        toonMijnMelding("Log eerst in, daarna kan je je inschrijven, commentaar geven of een score verwerken.");
+        return;
+    }
+
+    knop.disabled = true;
+    try {
+        if (actie === "inschrijven") {
+            const ikKom = (inschrijvingenPerWedstrijd.get(id) || [])
+                .some(rij => rij.user_id === mijnGebruiker.id);
+            const { error } = ikKom
+                ? await supabaseClient.from("match_attendees").delete()
+                    .eq("match_id", id).eq("user_id", mijnGebruiker.id)
+                : await supabaseClient.from("match_attendees").insert({
+                    match_id: id, user_id: mijnGebruiker.id, display_name: mijnWeergavenaam()
+                });
+            if (error) throw error;
+            await laadWedstrijdTellers();
+            const detail = document.querySelector(`[data-detail="${id}"]`);
+            if (detail && !detail.classList.contains("hidden")) {
+                detail.classList.add("hidden");
+                await toonWedstrijdDetail(id);
+            }
+        } else if (actie === "bevestigen" || actie === "betwisten") {
+            const rpc = actie === "bevestigen" ? "confirm_lol_cup_score" : "dispute_lol_cup_score";
+            const { error } = await supabaseClient.rpc(rpc, { p_match_id: id });
+            if (error) throw error;
+            await verversWedstrijd(id);
+            pokePushVerzender();
+        } else if (actie === "reactie-verwijderen") {
+            const { error } = await supabaseClient
+                .from("match_comments")
+                .update({ is_deleted: true })
+                .eq("id", knop.dataset.reactie);
+            if (error) throw error;
+            await laadWedstrijdTellers();
+            const detail = document.querySelector(`[data-detail="${id}"]`);
+            if (detail) { detail.classList.add("hidden"); await toonWedstrijdDetail(id); }
+        }
+    } catch (fout) {
+        console.error("Actie mislukt:", fout);
+        alert("Dat is niet gelukt. " + (fout.message || "Probeer het later opnieuw."));
+    } finally {
+        knop.disabled = false;
+    }
+});
+
+document.getElementById("kalender-lijst")?.addEventListener("submit", async (event) => {
+    const scoreForm = event.target.closest("[data-score-form]");
+    const reactieForm = event.target.closest("[data-reactie-form]");
+    if (!scoreForm && !reactieForm) return;
+    event.preventDefault();
+
+    try {
+        if (scoreForm) {
+            const id = scoreForm.dataset.scoreForm;
+            const thuis = Number(scoreForm.thuis.value);
+            const uit = Number(scoreForm.uit.value);
+            const geldig = (thuis === 13 && uit >= 0 && uit <= 12) || (uit === 13 && thuis >= 0 && thuis <= 12);
+            if (!geldig) {
+                alert("Ongeldige score: de winnaar haalt 13 punten, de verliezer hoogstens 12.");
+                return;
+            }
+            const { error } = await supabaseClient.rpc("submit_lol_cup_score", {
+                p_match_id: id, p_home_score: thuis, p_away_score: uit
+            });
+            if (error) throw error;
+            await verversWedstrijd(id);
+            pokePushVerzender();
+        } else {
+            const id = reactieForm.dataset.reactieForm;
+            const tekst = reactieForm.tekst.value.trim();
+            if (!tekst) return;
+            const { error } = await supabaseClient.from("match_comments").insert({
+                match_id: id, user_id: mijnGebruiker.id,
+                display_name: mijnWeergavenaam(), body: tekst
+            });
+            if (error) throw error;
+            await laadWedstrijdTellers();
+            const detail = document.querySelector(`[data-detail="${id}"]`);
+            if (detail) { detail.classList.add("hidden"); await toonWedstrijdDetail(id); }
+        }
+    } catch (fout) {
+        console.error("Versturen mislukt:", fout);
+        alert("Versturen mislukt. " + (fout.message || "Probeer het later opnieuw."));
+    }
+});
+
+// ---------- Voorbeeldflow voor de vergadering ----------
+
+(function demoFlow() {
+    const ingeven = document.getElementById("demo-ingeven");
+    const bevestigen = document.getElementById("demo-bevestigen");
+    const reset = document.getElementById("demo-reset");
+    const status = document.getElementById("demo-status");
+    const melding = document.getElementById("demo-melding");
+    const score = document.getElementById("demo-score");
+    if (!ingeven) return;
+
+    ingeven.addEventListener("click", () => {
+        score.textContent = "13–7";
+        status.textContent = "Status: score ingegeven, wacht op bevestiging van de kapitein van Team LOL.";
+        melding.textContent = "🔔 Push naar kapitein Team LOL: “De Bollekes gaf 13–7 in tegen Team LOL. Bevestig of betwist de score.”";
+        melding.classList.remove("hidden");
+        ingeven.disabled = true;
+        bevestigen.disabled = false;
+    });
+    bevestigen.addEventListener("click", () => {
+        status.textContent = "Status: definitief. De score telt mee voor het klassement.";
+        melding.textContent = "🔔 Push naar iedereen met meldingen aan: “Definitief: De Bollekes 13–7 Team LOL.”";
+        bevestigen.disabled = true;
+    });
+    reset.addEventListener("click", () => {
+        score.textContent = "VS";
+        status.textContent = "Status: wedstrijd gepland. Toeschouwers met meldingen aan hebben een push gekregen.";
+        melding.classList.add("hidden");
+        ingeven.disabled = false;
+        bevestigen.disabled = true;
+    });
+})();
+
+// ---------- Deeplinks (#kalender, #mijn, ...) ----------
+
+document.querySelectorAll("nav [data-view]").forEach(knop => {
+    knop.addEventListener("click", () => {
+        history.replaceState(null, "", "#" + knop.dataset.view);
+    });
+});
+
+const startView = window.location.hash.replace("#", "");
+if (startView && Object.hasOwn(views, startView)) {
+    showView(startView);
+}
+
+laadMijnStatus();
