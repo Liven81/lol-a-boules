@@ -1206,6 +1206,10 @@ async function laadMijnStatus() {
             .eq("id", mijnGebruiker.id)
             .maybeSingle();
         mijnProfiel = profiel || null;
+        if (!mijnProfiel?.display_name && mijnGebruiker.user_metadata?.display_name) {
+            await bewaarWeergavenaam(mijnGebruiker, mijnGebruiker.user_metadata.display_name);
+            mijnProfiel = { id: mijnGebruiker.id, display_name: mijnGebruiker.user_metadata.display_name };
+        }
 
         const { data: kapiteinVan } = await supabaseClient
             .from("players")
@@ -1243,21 +1247,142 @@ async function laadMijnStatus() {
     }
 }
 
+// Account met e-mailadres + wachtwoord (Supabase Auth).
+// Wachtwoorden worden door Supabase gehasht bewaard; de app en de
+// organisatie zien ze nooit. Registreren, inloggen, wachtwoord
+// vergeten (herstelmail) en nieuw wachtwoord kiezen na herstel.
+
+function authRedirectUrl() {
+    return window.location.origin + window.location.pathname + "#mijn";
+}
+
+function toonAuthTab(tab) {
+    const formulieren = {
+        inloggen: "mijn-login-form",
+        registreren: "mijn-registreer-form",
+        vergeten: "mijn-vergeten-form"
+    };
+    Object.entries(formulieren).forEach(([naam, id]) => {
+        document.getElementById(id)?.classList.toggle("hidden", naam !== tab);
+    });
+}
+
+document.querySelectorAll("[data-auth-tab]").forEach(knop => {
+    knop.addEventListener("click", () => toonAuthTab(knop.dataset.authTab));
+});
+
+async function bewaarWeergavenaam(gebruiker, naam) {
+    if (!gebruiker || !naam) return;
+    await supabaseClient.from("profiles")
+        .upsert({ id: gebruiker.id, display_name: naam });
+}
+
 document.getElementById("mijn-login-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const email = document.getElementById("mijn-email").value.trim();
+    const wachtwoord = document.getElementById("mijn-wachtwoord").value;
     const knop = document.getElementById("mijn-login-knop");
     knop.disabled = true;
-    const { error } = await supabaseClient.auth.signInWithOtp({
+    knop.textContent = "Inloggen...";
+    const { error } = await supabaseClient.auth.signInWithPassword({
+        email, password: wachtwoord
+    });
+    knop.disabled = false;
+    knop.textContent = "Inloggen";
+    if (error) {
+        const boodschap = String(error.message || "");
+        toonMijnMelding(/confirm/i.test(boodschap)
+            ? "Je account is nog niet bevestigd. Klik eerst op de bevestigingslink in je mailbox."
+            : "Inloggen mislukt. Controleer je e-mailadres en wachtwoord, of maak eerst een account aan.");
+        return;
+    }
+    toonMijnMelding("Je bent ingelogd.");
+    await controleerBeheerder();
+    await laadMijnStatus();
+});
+
+document.getElementById("mijn-registreer-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const naam = document.getElementById("registreer-naam").value.trim();
+    const email = document.getElementById("registreer-email").value.trim();
+    const wachtwoord = document.getElementById("registreer-wachtwoord").value;
+    const herhaling = document.getElementById("registreer-wachtwoord2").value;
+    if (wachtwoord.length < 8) {
+        toonMijnMelding("Kies een wachtwoord van minstens 8 tekens.");
+        return;
+    }
+    if (wachtwoord !== herhaling) {
+        toonMijnMelding("De twee wachtwoorden zijn niet gelijk.");
+        return;
+    }
+    const knop = document.getElementById("registreer-knop");
+    knop.disabled = true;
+    knop.textContent = "Account maken...";
+    const { data, error } = await supabaseClient.auth.signUp({
         email,
+        password: wachtwoord,
         options: {
-            emailRedirectTo: window.location.origin + window.location.pathname + "#mijn"
+            emailRedirectTo: authRedirectUrl(),
+            data: { display_name: naam }
         }
     });
     knop.disabled = false;
+    knop.textContent = "Account maken";
+    if (error) {
+        const boodschap = String(error.message || "");
+        toonMijnMelding(/already|registered|exists/i.test(boodschap)
+            ? "Er bestaat al een account met dit e-mailadres. Log in of gebruik 'Wachtwoord vergeten'."
+            : "Account maken mislukt: " + (boodschap || "probeer het later opnieuw."));
+        return;
+    }
+    if (data.session && data.user) {
+        await bewaarWeergavenaam(data.user, naam);
+        toonMijnMelding("Account aangemaakt, je bent meteen ingelogd.");
+        await laadMijnStatus();
+    } else {
+        toonMijnMelding("Account aangemaakt. Check je mailbox en klik op de bevestigingslink, log daarna in met je wachtwoord.");
+        toonAuthTab("inloggen");
+    }
+});
+
+document.getElementById("mijn-vergeten-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = document.getElementById("vergeten-email").value.trim();
+    const knop = document.getElementById("vergeten-knop");
+    knop.disabled = true;
+    knop.textContent = "Versturen...";
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: authRedirectUrl()
+    });
+    knop.disabled = false;
+    knop.textContent = "Stuur herstelmail";
+    // Altijd dezelfde melding, ook als het adres onbekend is,
+    // zodat niemand kan nagaan welke adressen een account hebben.
     toonMijnMelding(error
-        ? "Inloglink versturen mislukt. Controleer je e-mailadres en probeer opnieuw."
-        : "Check je mailbox: er is een inloglink onderweg naar " + email + ".");
+        ? "Herstelmail versturen mislukt. Controleer je e-mailadres en probeer het later opnieuw."
+        : "Als er een account bestaat met dit e-mailadres, is er een herstelmail onderweg naar " + email + ". Klik op de link in die mail om een nieuw wachtwoord te kiezen.");
+});
+
+document.getElementById("mijn-nieuw-wachtwoord-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const wachtwoord = document.getElementById("nieuw-wachtwoord").value;
+    const herhaling = document.getElementById("nieuw-wachtwoord2").value;
+    if (wachtwoord.length < 8) {
+        toonMijnMelding("Kies een wachtwoord van minstens 8 tekens.");
+        return;
+    }
+    if (wachtwoord !== herhaling) {
+        toonMijnMelding("De twee wachtwoorden zijn niet gelijk.");
+        return;
+    }
+    const { error } = await supabaseClient.auth.updateUser({ password: wachtwoord });
+    if (error) {
+        toonMijnMelding("Nieuw wachtwoord bewaren mislukt: " + (error.message || "vraag een nieuwe herstelmail aan."));
+        return;
+    }
+    document.getElementById("mijn-nieuw-wachtwoord-blok")?.classList.add("hidden");
+    toonMijnMelding("Je nieuwe wachtwoord is bewaard. Je bent ingelogd.");
+    await laadMijnStatus();
 });
 
 document.getElementById("mijn-naam-form")?.addEventListener("submit", async (event) => {
@@ -1282,7 +1407,12 @@ document.getElementById("mijn-uitloggen")?.addEventListener("click", async () =>
     toonMijnMelding("Je bent uitgelogd.");
 });
 
-supabaseClient.auth.onAuthStateChange(() => {
+supabaseClient.auth.onAuthStateChange((gebeurtenis) => {
+    if (gebeurtenis === "PASSWORD_RECOVERY") {
+        showView("mijn");
+        document.getElementById("mijn-nieuw-wachtwoord-blok")?.classList.remove("hidden");
+        toonMijnMelding("Kies hieronder je nieuwe wachtwoord.");
+    }
     laadMijnStatus();
 });
 
