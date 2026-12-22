@@ -1850,38 +1850,6 @@ document.getElementById("kalender-lijst")?.addEventListener("submit", async (eve
     }
 });
 
-// ---------- Voorbeeldflow voor de vergadering ----------
-
-(function demoFlow() {
-    const ingeven = document.getElementById("demo-ingeven");
-    const bevestigen = document.getElementById("demo-bevestigen");
-    const reset = document.getElementById("demo-reset");
-    const status = document.getElementById("demo-status");
-    const melding = document.getElementById("demo-melding");
-    const score = document.getElementById("demo-score");
-    if (!ingeven) return;
-
-    ingeven.addEventListener("click", () => {
-        score.textContent = "13–7";
-        status.textContent = "Status: score ingegeven, wacht op bevestiging van de kapitein van Team LOL.";
-        melding.textContent = "🔔 Push naar kapitein Team LOL: “De Bollekes gaf 13–7 in tegen Team LOL. Bevestig of betwist de score.”";
-        melding.classList.remove("hidden");
-        ingeven.disabled = true;
-        bevestigen.disabled = false;
-    });
-    bevestigen.addEventListener("click", () => {
-        status.textContent = "Status: definitief. De score telt mee voor het klassement.";
-        melding.textContent = "🔔 Push naar iedereen met meldingen aan: “Definitief: De Bollekes 13–7 Team LOL.”";
-        bevestigen.disabled = true;
-    });
-    reset.addEventListener("click", () => {
-        score.textContent = "VS";
-        status.textContent = "Status: wedstrijd gepland. Toeschouwers met meldingen aan hebben een push gekregen.";
-        melding.classList.add("hidden");
-        ingeven.disabled = false;
-        bevestigen.disabled = true;
-    });
-})();
 
 // ---------- Deeplinks (#kalender, #mijn, ...) ----------
 
@@ -1900,7 +1868,7 @@ laadMijnStatus();
 
 
 // ========================================
-// A tot Z: inschrijven, plannen, klassement, demo
+// A tot Z: inschrijven, plannen, klassement
 // ========================================
 //
 // Echte flow (na Supabase-activatie, zie supabase/INSTALLATIE.md):
@@ -1911,8 +1879,6 @@ laadMijnStatus();
 //    en push naar toeschouwers.
 // 3. Score ingeven/bevestigen zoals hierboven; alleen bevestigde
 //    scores tellen mee in het klassement hieronder.
-// Daarnaast een volledige demo op dit toestel (localStorage), zodat
-// de hele flow nu al gespeeld kan worden zonder server.
 
 // ---------- Klassement uit definitieve uitslagen ----------
 
