@@ -717,3 +717,69 @@ begin
 end;
 $$;
 grant execute on function public.link_lol_cup_captain() to authenticated;
+
+-- Melding aan de beheerders zodra een ploeg wacht op goedkeuring.
+create or replace function public.teams_queue_admin_notification()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(new.status, 'approved') = 'pending' then
+    insert into public.notification_events (type, audience, title, body, url)
+    values (
+      'team_pending',
+      'admins',
+      'Nieuwe ploeg wacht op goedkeuring',
+      'Ploeg "' || new.name || '" heeft zich ingeschreven. Keur ze goed of af in Wedstrijdbeheer.',
+      './#matches'
+    );
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists teams_queue_admin_notification on public.teams;
+create trigger teams_queue_admin_notification
+  after insert on public.teams
+  for each row execute function public.teams_queue_admin_notification();
+
+-- Deelnemer automatisch koppelen aan zijn spelersrij zodra hij
+-- inlogt met het e-mailadres dat bij de inschrijving is opgegeven
+-- (kapitein via teams.contact_email, andere deelnemers via
+-- player_contacts). Zo kent de app ieders rol.
+create or replace function public.link_lol_cup_player()
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+  v_aantal int := 0;
+  v_extra int;
+begin
+  select email into v_email from auth.users where id = auth.uid();
+  if v_email is null then
+    return 0;
+  end if;
+  update public.players p
+  set user_id = auth.uid()
+  from public.teams t
+  where p.team_id = t.id
+    and p.is_captain
+    and lower(t.contact_email) = lower(v_email)
+    and (p.user_id is null or p.user_id = auth.uid());
+  get diagnostics v_aantal = row_count;
+  update public.players p
+  set user_id = auth.uid()
+  from public.player_contacts c
+  where c.player_id = p.id
+    and lower(c.email) = lower(v_email)
+    and (p.user_id is null or p.user_id = auth.uid());
+  get diagnostics v_extra = row_count;
+  return v_aantal + v_extra;
+end;
+$$;
+grant execute on function public.link_lol_cup_player() to authenticated;
