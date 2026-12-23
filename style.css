@@ -1794,3 +1794,34 @@ input, select, textarea { font-size: 16px; max-width: 100%; }
 
 .overzicht-lijst { margin: 8px 0; padding-left: 20px; display: grid; gap: 8px; }
 ul.overzicht-lijst { list-style: none; padding-left: 0; }
+
+.loc2-kaart {
+    border-radius: 20px; overflow: hidden; margin-bottom: 18px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12); background: #fff;
+    border: 1px solid var(--line);
+}
+.loc2-band {
+    display: flex; align-items: center; gap: 16px;
+    padding: 20px 22px; color: #fff;
+}
+.loc2-band h3 { margin: 0; font-size: 1.5rem; color: #fff; }
+.loc2-band p { margin: 4px 0 0; opacity: 0.92; }
+.loc2-icoon { font-size: 44px; line-height: 1; }
+.loc2-route {
+    margin-left: auto; background: rgba(255,255,255,0.2); color: #fff;
+    padding: 10px 16px; border-radius: 999px; text-decoration: none;
+    font-weight: 700; white-space: nowrap; min-height: 44px;
+    display: inline-flex; align-items: center;
+}
+.loc2-body { padding: 16px 22px 20px; }
+.loc2-label {
+    text-transform: uppercase; letter-spacing: 0.06em;
+    font-size: 0.8em; font-weight: 800; color: var(--muted); margin: 0 0 8px;
+}
+@media (max-width: 640px) {
+    .loc2-band { flex-wrap: wrap; padding: 16px; }
+    .loc2-band h3 { font-size: 1.25rem; }
+    .loc2-icoon { font-size: 34px; }
+    .loc2-route { margin-left: 0; }
+    .loc2-body { padding: 14px 16px 16px; }
+}
