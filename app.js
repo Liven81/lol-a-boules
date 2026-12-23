@@ -2230,13 +2230,17 @@ async function laadWachtendePloegen() {
         return;
     }
     const { data: spelers } = await supabaseClient
-        .from("players").select("team_id, first_name, last_name, is_captain")
+        .from("players").select("id, team_id, first_name, last_name, is_captain")
         .in("team_id", teams.map(team => team.id));
+    const { data: contacten } = await supabaseClient
+        .from("player_contacts").select("player_id, email")
+        .in("player_id", (spelers || []).map(speler => speler.id));
+    const emailVan = new Map((contacten || []).map(c => [c.player_id, c.email]));
     lijst.innerHTML = teams.map(team => {
         const ploegSpelers = (spelers || []).filter(speler => speler.team_id === team.id);
         const namen = ploegSpelers.map(speler =>
-            `${escapeHtml(`${speler.first_name || ""} ${speler.last_name || ""}`.trim())}${speler.is_captain ? " (kapitein)" : ""}`
-        ).join(", ");
+            `${escapeHtml(`${speler.first_name || ""} ${speler.last_name || ""}`.trim())}${speler.is_captain ? " (kapitein)" : ""}${emailVan.get(speler.id) ? " · " + escapeHtml(emailVan.get(speler.id)) : " · geen e-mail"}`
+        ).join("<br>");
         return `<article class="kalender-wedstrijd">
             <div class="kalender-ploegen"><div class="kalender-ploeg">${escapeHtml(team.name)}</div></div>
             <div class="kalender-details">
@@ -2282,16 +2286,20 @@ async function laadMijnPloeg() {
         .in("id", [...mijnDeelnemerTeams]);
     const { data: spelers } = await supabaseClient
         .from("players")
-        .select("team_id, first_name, last_name, is_captain")
+        .select("id, team_id, first_name, last_name, is_captain")
         .in("team_id", [...mijnDeelnemerTeams])
         .order("is_captain", { ascending: false });
+    const { data: contacten } = await supabaseClient
+        .from("player_contacts").select("player_id, email")
+        .in("player_id", (spelers || []).map(speler => speler.id));
+    const emailVan = new Map((contacten || []).map(c => [c.player_id, c.email]));
     inhoud.innerHTML = (ploegen || []).map(ploeg => {
         const leden = (spelers || []).filter(speler => speler.team_id === ploeg.id);
         const status = ploeg.status === "pending"
             ? " · wacht op goedkeuring"
             : ploeg.status === "rejected" ? " · afgekeurd" : "";
         return `<p><strong>${escapeHtml(ploeg.name)}</strong>${ploeg.street ? " · " + escapeHtml(ploeg.street) : ""}${status}</p>
-            <ul>${leden.map(lid => `<li>${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}</li>`).join("")}</ul>`;
+            <ul>${leden.map(lid => `<li>${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}${emailVan.get(lid.id) ? " · " + escapeHtml(emailVan.get(lid.id)) : ""}</li>`).join("")}</ul>`;
     }).join("") || '<p class="muted">Geen ploeg gevonden.</p>';
 }
 
