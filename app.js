@@ -441,9 +441,7 @@ try {
                 <div class="wedstrijd-score" data-score-voor="${wedstrijd.id}"></div>
 
                 <div class="wedstrijd-acties">
-                    <button type="button" class="btn secondary klein" data-actie="inschrijven" data-match="${wedstrijd.id}">👀 Ik kom kijken</button>
                     <button type="button" class="btn secondary klein" data-actie="reacties" data-match="${wedstrijd.id}">💬 Reacties</button>
-                    <span class="muted" data-tellers="${wedstrijd.id}"></span>
                 </div>
 
                 <div class="wedstrijd-detail hidden" data-detail="${wedstrijd.id}"></div>
@@ -1614,9 +1612,7 @@ async function laadWedstrijdTellers() {
     ids.forEach(id => {
         const tellers = document.querySelector(`[data-tellers="${id}"]`);
         if (tellers) {
-            tellers.textContent = toeschouwersActief
-                ? `👀 ${(inschrijvingenPerWedstrijd.get(id) || []).length} ingeschreven · 💬 ${reactiesPerWedstrijd.get(id) || 0} reacties`
-                : "Toeschouwerssectie nog niet geactiveerd";
+            tellers.textContent = "";
         }
         const knop = document.querySelector(`[data-actie="inschrijven"][data-match="${id}"]`);
         if (knop && mijnGebruiker) {
@@ -1739,14 +1735,13 @@ async function toonWedstrijdDetail(id) {
         </div>`).join("");
 
     detail.innerHTML = `
-        <p><strong>Toeschouwers (${inschrijvingen.length})</strong>${namen ? ": " + namen : " — nog niemand ingeschreven. Wees de eerste!"}</p>
         <div class="reacties">${reactieHtml || '<p class="muted">Nog geen reacties op deze wedstrijd.</p>'}</div>
         ${mijnGebruiker
             ? `<form class="reactie-formulier" data-reactie-form="${id}">
                    <input type="text" name="tekst" maxlength="500" placeholder="Geef commentaar op deze wedstrijd…" required>
                    <button type="submit" class="btn secondary klein">Plaats reactie</button>
                </form>`
-            : `<p class="muted">Log in via <button type="button" class="tekstknop" data-actie="login">Mijn LOL CUP</button> om je in te schrijven of commentaar te geven.</p>`}
+            : `<p class="muted">Log in via <button type="button" class="tekstknop" data-actie="login">Mijn LOL CUP</button> om commentaar te geven.</p>`}
     `;
 }
 
