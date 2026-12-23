@@ -1132,6 +1132,7 @@ begin
     select 1 from public.lol_cup_settings
     where id = 1
       and (planning_open
+           or registration_closed
            or (registration_deadline is not null and now() > registration_deadline))
   ) then
     raise exception 'Wedstrijden plannen kan pas na de inschrijfdeadline.';
