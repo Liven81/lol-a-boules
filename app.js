@@ -7,8 +7,7 @@
 const views = {
 overview: ["De competitie", "Alles voor LOL à boules 2027 op één plek."],
 standings: ["Het klassement", "Volg de strijd om de eerste plaats."],
-kalender: ["Wedstrijdkalender", "Ontdek wanneer en waar de ploegen spelen."],
-matrix: ["Wedstrijdmatrix", "Alle wedstrijden in één overzicht."],
+kalender: ["Wedstrijden", "Kalender en matrix op één pagina."],
 matches: ["Wedstrijdbeheer", "Plan en beheer de wedstrijden."],
 locaties: ["Onze speellocaties", "Ontdek onze pleinen en ontmoetingsplaatsen."],
 teams: ["De teams", "Leer de deelnemende teams kennen."],
@@ -19,6 +18,7 @@ mijn: ["Mijn LOL CUP", "Scores, meldingen en toeschouwers."]
 
 
 function showView(view) {
+if (view === "matrix") view = "kalender";
 const selected = Object.hasOwn(views, view) ? view : "overview";
 
 // Introductiekader alleen tonen op de overzichtspagina
@@ -2546,7 +2546,7 @@ async function laadMogelijkeWedstrijden() {
                 return `<div class="wedstrijd-kaart gepland">
                     <div class="wedstrijd-kaart-kop"><span>${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}</span>
                     <span class="status-chip gepland">Gepland · ${w.scheduled_at ? korteDatum(w.scheduled_at) : ""}</span></div>
-                    <p class="muted">Wijzigen of verwijderen kan in de wedstrijdkalender.</p></div>`;
+                    <p><button type="button" class="btn secondary klein" data-ga-naar="kalender">Wijzigen in de kalender</button></p></div>`;
             }
             if (!open) {
                 return `<div class="wedstrijd-kaart">
@@ -2602,10 +2602,13 @@ async function laadMogelijkeWedstrijden() {
                 if (error) throw error;
             } catch (fout) {
                 toonMelding("Plannen mislukt: " + (fout.message || "probeer opnieuw."));
+                alert("Plannen mislukt: " + (fout.message || "probeer opnieuw."));
                 knop.disabled = false;
                 knop.textContent = "Plannen";
                 return;
             }
+            knop.textContent = "Gepland ✓";
+            toonMelding("Wedstrijd gepland. Wijzigen kan alleen via de knop Wijzigen in de kalender.");
             await pokePushVerzender();
             await laadWedstrijdkalender();
             await laadMogelijkeWedstrijden();
@@ -2658,4 +2661,18 @@ document.getElementById("inschrijvingen-reset-knop")?.addEventListener("click", 
     document.getElementById("inschrijf-deadline").value = "";
     await laadInschrijfBeheer();
     await laadInschrijfStatus();
+});
+
+
+document.querySelectorAll("[data-wedstrijd-tab]").forEach(knop => {
+    knop.addEventListener("click", () => {
+        const tab = knop.dataset.wedstrijdTab;
+        document.getElementById("wedstrijd-kalender-blok")?.classList.toggle("hidden", tab !== "kalender");
+        document.getElementById("wedstrijd-matrix-blok")?.classList.toggle("hidden", tab !== "matrix");
+        document.querySelectorAll("[data-wedstrijd-tab]").forEach(k => {
+            k.classList.toggle("primary", k === knop);
+            k.classList.toggle("secondary", k !== knop);
+        });
+        if (tab === "matrix") laadMatrix();
+    });
 });
