@@ -611,6 +611,14 @@ declare
   v_player uuid;
   v_index int := 0;
 begin
+  if exists (
+    select 1 from public.lol_cup_settings
+    where id = 1
+      and (registration_closed
+           or (registration_deadline is not null and now() > registration_deadline))
+  ) then
+    raise exception 'De inschrijvingen voor LOL CUP 2027 zijn afgesloten.';
+  end if;
   if coalesce(trim(p_name), '') = '' then
     raise exception 'Geef de ploeg een naam.';
   end if;
@@ -903,3 +911,174 @@ begin
 end;
 $$;
 grant execute on function public.delete_lol_cup_match(uuid) to authenticated;
+
+-- ============================================================
+-- Inschrijfdeadline, kapiteinsmail bij start planning,
+-- herinnering 1 dag vooraf.
+-- E-mails gaan in een wachtrij (email_queue) tot er een echte
+-- maildienst gekoppeld is; pushmeldingen werken meteen.
+-- ============================================================
+
+create table if not exists public.lol_cup_settings (
+  id int primary key default 1 check (id = 1),
+  registration_deadline timestamptz,
+  registration_closed boolean not null default false,
+  planning_open boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+insert into public.lol_cup_settings (id) values (1) on conflict (id) do nothing;
+alter table public.lol_cup_settings enable row level security;
+drop policy if exists settings_public_select on public.lol_cup_settings;
+create policy settings_public_select on public.lol_cup_settings
+  for select using (true);
+
+create table if not exists public.email_queue (
+  id uuid primary key default gen_random_uuid(),
+  to_email text not null,
+  subject text not null,
+  body text not null,
+  kind text not null,
+  sent_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.email_queue enable row level security;
+drop policy if exists email_queue_admin_select on public.email_queue;
+create policy email_queue_admin_select on public.email_queue
+  for select using (public.is_lol_cup_admin());
+
+alter table public.matches
+  add column if not exists reminder_sent_at timestamptz;
+
+create or replace function public.admin_lol_cup_set_registration(
+  p_deadline timestamptz,
+  p_closed boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_lol_cup_admin() then
+    raise exception 'Alleen de beheerder kan dit instellen.';
+  end if;
+  update public.lol_cup_settings
+  set registration_deadline = p_deadline,
+      registration_closed = coalesce(p_closed, false),
+      updated_at = now()
+  where id = 1;
+end;
+$$;
+grant execute on function public.admin_lol_cup_set_registration(timestamptz, boolean) to authenticated;
+
+-- Inschrijvingen afsluiten en alle kapiteins melden dat plannen kan.
+create or replace function public.admin_lol_cup_open_planning()
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_aantal int := 0;
+  v_kapitein record;
+begin
+  if not public.is_lol_cup_admin() then
+    raise exception 'Alleen de beheerder kan de planning openen.';
+  end if;
+  update public.lol_cup_settings
+  set registration_closed = true, planning_open = true, updated_at = now()
+  where id = 1;
+
+  for v_kapitein in
+    select t.name as team_name, t.contact_email
+    from public.teams t
+    join public.competitions c on c.id = t.competition_id
+    where c.season_year = 2027
+      and coalesce(t.status, 'approved') = 'approved'
+      and t.contact_email is not null
+  loop
+    insert into public.email_queue (to_email, subject, body, kind)
+    values (
+      v_kapitein.contact_email,
+      'LOL CUP 2027: wedstrijden plannen kan vanaf nu',
+      'Dag kapitein van ' || v_kapitein.team_name || ',' || chr(10) || chr(10) ||
+      'Alle ploegen zijn ingeschreven. Je kan vanaf nu wedstrijden inplannen in de LOL CUP-app: ' ||
+      'https://liven81.github.io/lol-a-boules/#mijn' || chr(10) ||
+      'Daar zie je alle mogelijke wedstrijden van je ploeg. Koppel er een datum, uur en locatie aan en de tegenstander en toeschouwers krijgen automatisch een melding.' || chr(10) || chr(10) ||
+      'Veel speelplezier!' || chr(10) || 'De organisatie',
+      'planning_open'
+    );
+    v_aantal := v_aantal + 1;
+  end loop;
+
+  insert into public.notification_events (type, audience, title, body, url)
+  values ('planning_open', 'captains_all', 'Wedstrijden plannen kan vanaf nu',
+          'Alle ploegen zijn ingeschreven. Plan de wedstrijden van je ploeg in de app.',
+          './#mijn');
+  return v_aantal;
+end;
+$$;
+grant execute on function public.admin_lol_cup_open_planning() to authenticated;
+
+-- Herinneringen klaarzetten voor wedstrijden binnen 24 uur.
+-- Wordt aangeroepen door de Edge Function send-push, die de app
+-- bij elke actie porret; zo is er geen aparte cron nodig.
+create or replace function public.queue_lol_cup_reminders()
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_aantal int := 0;
+  v_match record;
+  v_deelnemer record;
+begin
+  for v_match in
+    select m.*, ht.name as home_name, at.name as away_name, v.name as venue_name
+    from public.matches m
+    join public.teams ht on ht.id = m.home_team_id
+    join public.teams at on at.id = m.away_team_id
+    left join public.courts c on c.id = m.court_id
+    left join public.venues v on v.id = c.venue_id
+    where m.scheduled_at > now()
+      and m.scheduled_at <= now() + interval '24 hours'
+      and coalesce(m.score_status, 'planned') = 'planned'
+      and m.reminder_sent_at is null
+  loop
+    insert into public.notification_events
+      (type, match_id, audience, home_team_id, away_team_id, title, body)
+    values ('match_reminder', v_match.id, 'participants',
+      v_match.home_team_id, v_match.away_team_id,
+      'Herinnering: morgen wedstrijd',
+      v_match.home_name || ' tegen ' || v_match.away_name || ' op ' ||
+      to_char(v_match.scheduled_at at time zone 'Europe/Brussels', 'DD/MM om HH24:MI') ||
+      coalesce(' · ' || v_match.venue_name, '') || '.');
+
+    for v_deelnemer in
+      select distinct pc.email
+      from public.players p
+      join public.player_contacts pc on pc.player_id = p.id
+      where p.team_id in (v_match.home_team_id, v_match.away_team_id)
+    loop
+      insert into public.email_queue (to_email, subject, body, kind)
+      values (
+        v_deelnemer.email,
+        'Herinnering: morgen ' || v_match.home_name || ' tegen ' || v_match.away_name,
+        'Dag,' || chr(10) || chr(10) ||
+        'Morgen speelt ' || v_match.home_name || ' tegen ' || v_match.away_name || ' om ' ||
+        to_char(v_match.scheduled_at at time zone 'Europe/Brussels', 'HH24:MI') ||
+        coalesce(' aan ' || v_match.venue_name, '') || '.' || chr(10) ||
+        'Alle info in de app: https://liven81.github.io/lol-a-boules/#kalender' || chr(10) || chr(10) ||
+        'Tot morgen!' || chr(10) || 'De organisatie',
+        'match_reminder'
+      );
+    end loop;
+
+    update public.matches set reminder_sent_at = now() where id = v_match.id;
+    v_aantal := v_aantal + 1;
+  end loop;
+  return v_aantal;
+end;
+$$;
+grant execute on function public.queue_lol_cup_reminders() to anon, authenticated;
