@@ -70,6 +70,7 @@
   <button class="active" data-view="overview" type="button">Overzicht</button>
   <button data-view="standings" type="button">Klassement</button>
   <button data-view="kalender" type="button">Wedstrijdkalender</button>
+  <button data-view="matrix" type="button">Wedstrijdmatrix</button>
   <button data-view="locaties" type="button">Locaties</button>
   <button data-view="teams" type="button">Teams</button>
   <button data-view="inschrijven" type="button">Inschrijven</button>
@@ -220,6 +221,26 @@
           </form>
         </div>
 
+        <div class="wedstrijd-formulier hidden" id="inschrijf-beheer-blok">
+          <h3>Inschrijvingen en planning</h3>
+          <p class="muted" id="inschrijf-beheer-status">Laden...</p>
+          <form id="inschrijf-beheer-form">
+            <div class="formulier-grid">
+              <div class="form-veld">
+                <label for="inschrijf-deadline">Einddatum inschrijvingen</label>
+                <input type="datetime-local" id="inschrijf-deadline">
+              </div>
+              <div class="form-veld">
+                <label class="mijn-check"><input type="checkbox" id="inschrijf-gesloten"> Inschrijvingen afgesloten</label>
+              </div>
+            </div>
+            <button type="submit" class="btn secondary">Bewaren</button>
+          </form>
+          <p class="muted">Zijn alle ploegen ingeschreven? Sluit de inschrijvingen af en meld alle kapiteins dat ze wedstrijden kunnen inplannen. Ze krijgen een pushmelding en een e-mail (e-mail zodra de maildienst gekoppeld is).</p>
+          <button type="button" class="btn primary" id="planning-openen-knop">Inschrijvingen afsluiten en kapiteins melden</button>
+          <p id="inschrijf-beheer-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
+        </div>
+
         <div id="wachtende-ploegen-blok" class="hidden">
           <div class="heading">
             <h2>Inschrijvingen wachten op goedkeuring</h2>
@@ -263,10 +284,12 @@
       <p>Doe mee aan LOL CUP 2027 met je straat of vriendengroep.</p>
     </div>
 
-    <div class="mijn-kaart inschrijf-kaart">
+    <div id="inschrijf-status" class="notice hidden"></div>
+
+    <div class="mijn-kaart inschrijf-kaart" id="inschrijf-kaart">
       <h3>Ploeg inschrijven</h3>
       <p class="muted">Schrijf je ploeg in met 3 tot 6 deelnemers en duid één kapitein aan. De organisatie keurt de inschrijving goed; daarna verschijnt je ploeg hierboven en kan de kapitein wedstrijden plannen en scores verwerken.</p>
-      <form id="inschrijf-form">
+      <form id="inschrijf-form" novalidate>
         <div class="formulier-grid">
           <div class="form-veld">
             <label for="inschrijf-naam">Naam van de ploeg</label>
@@ -285,6 +308,16 @@
         <p id="inschrijf-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
         <button type="submit" class="btn primary" id="inschrijf-knop">Ploeg inschrijven</button>
       </form>
+    </div>
+  </section>
+
+<section id="matrixView" class="panel hidden">
+    <div class="heading" style="margin-top:0">
+      <h2>Wedstrijdmatrix</h2>
+      <p>Alle mogelijke wedstrijden in één overzicht: datum en locatie zodra gepland, score zodra definitief.</p>
+    </div>
+    <div id="matrix-inhoud" class="matrix-houder">
+      <p class="muted">De matrix wordt geladen...</p>
     </div>
   </section>
 
@@ -417,6 +450,12 @@
       <div id="kapitein-taken">
         <p class="muted">Log in met het e-mailadres dat aan je team gekoppeld is. Wedstrijden waarvoor jij een score moet ingeven of bevestigen, verschijnen hier en in de wedstrijdkalender.</p>
       </div>
+    </div>
+
+    <div class="mijn-kaart alleen-kapitein hidden">
+      <h3>Alle wedstrijden van mijn ploeg</h3>
+      <p class="muted">Elke tegenstander één keer. Staat er nog geen datum bij, plan de wedstrijd dan met datum, uur en locatie.</p>
+      <div id="mogelijke-wedstrijden"><p class="muted">Laden...</p></div>
     </div>
 
     <div class="mijn-kaart alleen-kapitein hidden">
