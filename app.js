@@ -1739,7 +1739,7 @@ async function toonWedstrijdDetail(id) {
         ${mijnGebruiker
             ? `<form class="reactie-formulier" data-reactie-form="${id}">
                    <input type="text" name="tekst" maxlength="500" placeholder="Geef commentaar op deze wedstrijd…" required>
-                   <button type="submit" class="btn secondary klein">Plaats reactie</button>
+                   <button type="button" class="btn secondary klein" data-reactie-knop>Plaats reactie</button>
                </form>`
             : `<p class="muted">Log in via <button type="button" class="tekstknop" data-actie="login">Mijn LOL CUP</button> om commentaar te geven.</p>`}
     `;
@@ -1769,6 +1769,11 @@ document.getElementById("kalender-lijst")?.addEventListener("click", async (even
         return;
     }
     if (actie === "reacties") { await toonWedstrijdDetail(id); return; }
+    if (event.target.closest("[data-reactie-knop]")) {
+        const formulier = event.target.closest("[data-reactie-form]");
+        if (formulier) formulier.requestSubmit();
+        return;
+    }
 
     if (!mijnGebruiker) {
         showView("mijn");
@@ -1842,8 +1847,9 @@ document.getElementById("kalender-lijst")?.addEventListener("submit", async (eve
             pokePushVerzender();
         } else {
             const id = reactieForm.dataset.reactieForm;
-            const tekst = reactieForm.tekst.value.trim();
-            if (!tekst) return;
+            const tekst = reactieForm.querySelector("[name='tekst']").value.trim();
+            if (!tekst) { alert("Typ eerst een reactie."); return; }
+            if (!mijnGebruiker) { alert("Log eerst in om een reactie te plaatsen."); return; }
             const { error } = await supabaseClient.from("match_comments").insert({
                 match_id: id, user_id: mijnGebruiker.id,
                 display_name: mijnWeergavenaam(), body: tekst
