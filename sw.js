@@ -1,7 +1,7 @@
 // LOL CUP 2027 service worker
 // Statische bestanden: cache-first (spelregels werken offline).
 // Supabase/API-verkeer: altijd netwerk, nooit cachen.
-const CACHE = "lol-cup-v34";
+const CACHE = "lol-cup-v35";
 const CORE = [
   "./",
   "./index.html",
@@ -46,7 +46,10 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() => cached);
-      // Stale-while-revalidate: direct tonen, op de achtergrond verversen.
+      // HTML/JS/CSS: eerst netwerk zodat wijzigingen meteen zichtbaar zijn.
+      if (/\.(html|js|css)$/.test(url.pathname) || url.pathname.endsWith("/")) {
+        return network.then((r) => r || cached).catch(() => cached);
+      }
       return cached || network;
     })
   );
