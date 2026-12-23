@@ -1696,3 +1696,32 @@ td.matrix-zelf { background: rgba(0,0,0,0.05); }
     .plan-formulier { grid-template-columns: 1fr 1fr; }
     .plan-formulier button { grid-column: 1 / -1; }
 }
+
+.locaties-hero {
+    display: grid; grid-template-columns: minmax(220px, 380px) 1fr;
+    gap: 22px; align-items: center; margin-bottom: 22px;
+}
+.locaties-hero img {
+    width: 100%; height: 260px; object-fit: cover;
+    border-radius: 18px; box-shadow: 0 10px 28px rgba(0,0,0,0.18);
+}
+.locaties-hero-tekst h2 { margin-top: 0; }
+.locatie-raster {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+}
+.locatie-kaart {
+    border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; background: #fff;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+}
+.locatie-kop { display: flex; align-items: center; gap: 10px; }
+.locatie-kop h3 { margin: 0; }
+.locatie-icoon {
+    font-size: 22px; background: rgba(20,83,45,0.1);
+    border-radius: 12px; padding: 6px 9px;
+}
+@media (max-width: 700px) {
+    .locaties-hero { grid-template-columns: 1fr; }
+    .locaties-hero img { height: 200px; }
+}
