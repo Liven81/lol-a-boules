@@ -7,6 +7,9 @@
 //   target_captain     -> alleen de kapitein van target_team_id
 //   final              -> iedereen met "definitieve scores" aan + beide kapiteins
 //   captains           -> beide kapiteins
+//   captains_all       -> alle kapiteins (planning geopend)
+//   admins             -> beheerders (nieuwe inschrijving)
+//   participants       -> alle deelnemers van beide ploegen (herinnering)
 //
 // Aanroepen mag vaak: er wordt alleen verstuurd wat de database
 // zelf heeft aangemaakt en nog niet verstuurd is. De site roept
@@ -46,6 +49,9 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+
+  // Herinneringen voor wedstrijden binnen 24 uur klaarzetten
+  await supabase.rpc("queue_lol_cup_reminders");
 
   const { data: events, error: eventsError } = await supabase
     .from("notification_events")
@@ -88,6 +94,20 @@ Deno.serve(async (req) => {
       attendeeIds = new Set((attendees ?? []).map((a) => a.user_id));
     }
 
+    // Alle kapiteins / alle deelnemers van beide ploegen
+    let extraIds = new Set<string>();
+    if (event.audience === "captains_all") {
+      const { data: alle } = await supabase
+        .from("players").select("user_id")
+        .eq("is_captain", true).not("user_id", "is", null);
+      extraIds = new Set((alle ?? []).map((r) => r.user_id));
+    } else if (event.audience === "participants") {
+      const { data: deelnemers } = await supabase
+        .from("players").select("user_id")
+        .in("team_id", teamIds).not("user_id", "is", null);
+      extraIds = new Set((deelnemers ?? []).map((r) => r.user_id));
+    }
+
     // Beheerders (bv. nieuwe ploeg wacht op goedkeuring)
     let adminIds = new Set<string>();
     if (event.audience === "admins") {
@@ -111,6 +131,9 @@ Deno.serve(async (req) => {
           return targetCaptainIds.has(sub.user_id);
         case "captains":
           return captainUserIds.has(sub.user_id);
+        case "captains_all":
+        case "participants":
+          return extraIds.has(sub.user_id);
         case "admins":
           return adminIds.has(sub.user_id);
         case "attendees_captains":
