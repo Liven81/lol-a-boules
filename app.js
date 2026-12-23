@@ -2546,7 +2546,11 @@ async function laadMogelijkeWedstrijden() {
                    { thuis: tegen.id, uit: eigenId, label: "Terug" }]
                 : [{ thuis: eigenId, uit: tegen.id, label: "" }];
             return richtingen.map(({ thuis, uit, label }) => {
-            const w = wedstrijden.find(x => x.home_team_id === thuis && x.away_team_id === uit);
+            const w = rondes === 2
+                ? wedstrijden.find(x => x.home_team_id === thuis && x.away_team_id === uit)
+                : wedstrijden.find(x =>
+                    (x.home_team_id === thuis && x.away_team_id === uit)
+                    || (x.home_team_id === uit && x.away_team_id === thuis));
             const titel = `${escapeHtml(naam(thuis))} – ${escapeHtml(naam(uit))}${label ? ` <span class="muted">(${label.toLowerCase()})</span>` : ""}`;
             if (w && w.score_status === "confirmed") {
                 return `<div class="wedstrijd-kaart klaar">
