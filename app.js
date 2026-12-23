@@ -10,6 +10,7 @@ standings: ["Het klassement", "Volg de strijd om de eerste plaats."],
 kalender: ["Wedstrijden", "Kalender en matrix op één pagina."],
 matches: ["Wedstrijdbeheer", "Plan en beheer de wedstrijden."],
 locaties: ["Onze speellocaties", "Ontdek onze pleinen en ontmoetingsplaatsen."],
+locatie2: ["Speelpleinen van Wichelen", "Alternatief ontwerp."],
 teams: ["De teams", "Leer de deelnemende teams kennen."],
 inschrijven: ["Ploeg inschrijven", "Doe mee aan LOL CUP 2027."],
 rules: ["Spelregels LOL CUP 2027", "Alle afspraken voor een eerlijke en sportieve competitie."],
@@ -2841,3 +2842,62 @@ async function laadOverzicht() {
 }
 laadOverzicht();
 laadKlassement();
+
+
+const LOCATIE_STIJL = {
+    "Buurthuis": ["🏠", "linear-gradient(135deg,#14532d,#22c55e)"],
+    "KSA": ["⛺", "linear-gradient(135deg,#7c2d12,#f97316)"],
+    "Nederkouter": ["🌳", "linear-gradient(135deg,#164e63,#06b6d4)"],
+    "Promenade": ["🚶", "linear-gradient(135deg,#581c87,#a855f7)"],
+    "Scheldebrugstraat": ["🌉", "linear-gradient(135deg,#1e3a8a,#3b82f6)"]
+};
+
+async function laadLocaties2() {
+    const houder = document.getElementById("locatie2-lijst");
+    if (!houder) return;
+    const [{ data: locaties }, { data: pleinen }, { ploegen, wedstrijden }] =
+        await Promise.all([
+            supabaseClient.from("venues").select("id, name, address")
+                .eq("is_active", true).order("name"),
+            supabaseClient.from("courts").select("id, venue_id").eq("is_active", true),
+            haalPloegenEnWedstrijden()
+        ]);
+    if (!locaties?.length) {
+        houder.innerHTML = '<p class="muted">De locaties konden niet worden geladen.</p>';
+        return;
+    }
+    const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
+    const pleinLocatie = new Map((pleinen || []).map(p => [p.id, p.venue_id]));
+
+    houder.innerHTML = locaties.map(locatie => {
+        const [icoon, achtergrond] = LOCATIE_STIJL[locatie.name] || ["🎯", "linear-gradient(135deg,#374151,#6b7280)"];
+        const aantal = (pleinen || []).filter(p => p.venue_id === locatie.id).length;
+        const hier = wedstrijden
+            .filter(w => pleinLocatie.get(w.court_id) === locatie.id
+                && w.score_status !== "confirmed" && w.scheduled_at
+                && new Date(w.scheduled_at) >= new Date(Date.now() - 86400000))
+            .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))
+            .slice(0, 3);
+        const route = "https://www.google.com/maps/search/?api=1&query="
+            + encodeURIComponent(`${locatie.name} ${locatie.address || ""} Wichelen`);
+        return `<article class="loc2-kaart">
+            <div class="loc2-band" style="background:${achtergrond}">
+                <span class="loc2-icoon">${icoon}</span>
+                <div>
+                    <h3>${escapeHtml(locatie.name)}</h3>
+                    <p>${aantal} speelplein${aantal === 1 ? "" : "en"}${locatie.address ? " · " + escapeHtml(locatie.address) : ""}</p>
+                </div>
+                <a class="loc2-route" href="${route}" target="_blank" rel="noopener">Route →</a>
+            </div>
+            <div class="loc2-body">
+                ${hier.length
+                    ? `<p class="loc2-label">Komende wedstrijden hier</p>
+                       <ul class="overzicht-lijst">${hier.map(w =>
+                           `<li><strong>${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}</strong>
+                            <span class="muted">· ${korteDatum(w.scheduled_at)}</span></li>`).join("")}</ul>`
+                    : '<p class="muted">Nog geen wedstrijden gepland op dit plein. Wie durft hier als eerste te spelen?</p>'}
+            </div>
+        </article>`;
+    }).join("");
+}
+laadLocaties2();
