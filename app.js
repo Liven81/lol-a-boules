@@ -1709,15 +1709,7 @@ async function toonWedstrijdDetail(id) {
     }
     detail.classList.remove("hidden");
 
-    if (!toeschouwersActief) {
-        detail.innerHTML = '<p class="muted">De toeschouwerssectie is nog niet geactiveerd in Supabase. Na installatie kan je je hier inschrijven en commentaar geven.</p>';
-        return;
-    }
-
-    const inschrijvingen = inschrijvingenPerWedstrijd.get(id) || [];
-    const namen = inschrijvingen.map(rij => escapeHtml(rij.display_name || "Toeschouwer")).join(", ");
-
-    const { data: reacties } = await supabaseClient
+    const { data: reacties, error: reactieFout } = await supabaseClient
         .from("match_comments")
         .select("id, user_id, display_name, body, created_at")
         .eq("match_id", id)
@@ -1735,7 +1727,9 @@ async function toonWedstrijdDetail(id) {
         </div>`).join("");
 
     detail.innerHTML = `
-        <div class="reacties">${reactieHtml || '<p class="muted">Nog geen reacties op deze wedstrijd.</p>'}</div>
+        <div class="reacties">${reactieFout
+            ? `<p class="muted">Reacties laden mislukt: ${escapeHtml(reactieFout.message || "")}</p>`
+            : reactieHtml || '<p class="muted">Nog geen reacties op deze wedstrijd.</p>'}</div>
         ${mijnGebruiker
             ? `<form class="reactie-formulier" data-reactie-form="${id}">
                    <input type="text" name="tekst" maxlength="500" placeholder="Geef commentaar op deze wedstrijd…" required>
