@@ -1696,6 +1696,9 @@ async function verversWedstrijd(id) {
     if (data && wedstrijdInfo.has(id)) {
         wedstrijdInfo.get(id).wedstrijd = data;
         tekenScoreBlok(id);
+        laadKlassement();
+        laadOverzicht();
+        laadMatrix();
     }
     await laadKapiteinTaken();
 }
