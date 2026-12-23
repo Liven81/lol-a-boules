@@ -1082,3 +1082,18 @@ begin
 end;
 $$;
 grant execute on function public.queue_lol_cup_reminders() to anon, authenticated;
+
+-- Kapitein mag de e-mailadressen van zijn eigen ploeg zien
+-- (beheerder mocht dat al). Publiek ziet ze nooit.
+drop policy if exists player_contacts_captain_select on public.player_contacts;
+create policy player_contacts_captain_select on public.player_contacts
+  for select using (
+    exists (
+      select 1
+      from public.players speler
+      join public.players kapitein on kapitein.team_id = speler.team_id
+      where speler.id = player_contacts.player_id
+        and kapitein.is_captain
+        and kapitein.user_id = auth.uid()
+    )
+  );
