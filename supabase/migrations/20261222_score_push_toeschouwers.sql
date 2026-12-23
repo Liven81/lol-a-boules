@@ -1346,3 +1346,15 @@ end;
 $$;
 grant execute on function public.captain_plan_lol_cup_match(uuid, uuid, timestamptz, uuid)
   to authenticated;
+
+-- Oude check constraint botste met de scoreflow (submitted/confirmed).
+-- Vervang door een controle die bij onze flow past: scores zijn leeg
+-- of een geldige petanque-uitslag (winnaar 13, verliezer 0-12).
+alter table public.matches
+  drop constraint if exists result_fields_consistent;
+alter table public.matches
+  add constraint result_fields_consistent check (
+    (home_score is null and away_score is null)
+    or (home_score = 13 and away_score between 0 and 12)
+    or (away_score = 13 and home_score between 0 and 12)
+  );
