@@ -1639,3 +1639,15 @@ padding: 16px;
 .ververs-knop:active {
     transform: rotate(90deg);
 }
+
+.matrix-houder { overflow-x: auto; }
+table.matrix { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+table.matrix th, table.matrix td {
+    border: 1px solid var(--line); padding: 8px 10px; text-align: center; white-space: nowrap;
+}
+table.matrix thead th, table.matrix tbody th { background: rgba(20, 83, 45, 0.08); text-align: left; }
+td.matrix-zelf { background: rgba(0,0,0,0.05); }
+.mogelijke-rij {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 8px 0; border-bottom: 1px solid var(--line);
+}
