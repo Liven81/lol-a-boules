@@ -69,8 +69,7 @@
 <nav aria-label="Hoofdnavigatie">
   <button class="active" data-view="overview" type="button">Overzicht</button>
   <button data-view="standings" type="button">Klassement</button>
-  <button data-view="kalender" type="button">Wedstrijdkalender</button>
-  <button data-view="matrix" type="button">Wedstrijdmatrix</button>
+  <button data-view="kalender" type="button">Wedstrijden</button>
   <button data-view="locaties" type="button">Locaties</button>
   <button data-view="teams" type="button">Teams</button>
   <button data-view="inschrijven" type="button">Inschrijven</button>
@@ -317,28 +316,29 @@
     </div>
   </section>
 
-<section id="matrixView" class="panel hidden">
-    <div class="heading" style="margin-top:0">
-      <h2>Wedstrijdmatrix</h2>
-      <p>Alle mogelijke wedstrijden in één overzicht: datum en locatie zodra gepland, score zodra definitief.</p>
-    </div>
-    <div id="matrix-inhoud" class="matrix-houder">
-      <p class="muted">De matrix wordt geladen...</p>
-    </div>
-  </section>
-
 <section id="kalenderView" class="panel hidden">
     <div class="heading" style="margin-top:0">
-        <h2>Wedstrijdkalender</h2>
-        <p>Ontdek wanneer en waar de ploegen van LOL CUP 2027 het tegen elkaar opnemen.</p>
+        <h2>Wedstrijden</h2>
+        <p>Kalender en matrix op één pagina: wanneer en waar er gespeeld wordt, en alle mogelijke wedstrijden in één overzicht.</p>
     </div>
 
-<div id="kalender-lijst" class="kalender-lijst">
-    <p class="kalender-melding">
-        De wedstrijdkalender wordt geladen...
-    </p>
-</div>
+    <div class="wedstrijd-acties" role="tablist" aria-label="Wedstrijdenweergave">
+      <button type="button" class="btn primary klein" data-wedstrijd-tab="kalender">Kalender</button>
+      <button type="button" class="btn secondary klein" data-wedstrijd-tab="matrix">Matrix</button>
+    </div>
 
+    <div id="wedstrijd-kalender-blok">
+      <div id="kalender-lijst" class="kalender-lijst">
+        <p class="kalender-melding">De wedstrijdkalender wordt geladen...</p>
+      </div>
+    </div>
+
+    <div id="wedstrijd-matrix-blok" class="hidden">
+      <p class="muted">Alle mogelijke wedstrijden: datum zodra gepland, score zodra definitief.</p>
+      <div id="matrix-inhoud" class="matrix-houder">
+        <p class="muted">De matrix wordt geladen...</p>
+      </div>
+    </div>
 </section>
 
       
