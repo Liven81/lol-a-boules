@@ -82,27 +82,28 @@
 
       <!-- OVERZICHT -->
       <section id="overviewView" class="grid">
-
         <div class="panel">
-          <h3>Het klassement</h3>
-
-          <p class="muted">
-            Wie pakt de eerste overwinning? Het klassement verschijnt
-            zodra de competitiegegevens beschikbaar zijn.
-          </p>
-
-          <div class="empty">
-            <div class="empty-icon">🏆</div>
-
-            <strong>De strijd moet nog beginnen</strong>
-
-            <p>
-              De eerste editie wordt voorbereid. Binnenkort vind je hier
-              de teams, resultaten en tussenstand.
-            </p>
-          </div>
+          <h3>🏆 Klassement</h3>
+          <div id="overzicht-klassement"><p class="muted">Laden...</p></div>
+          <p><button type="button" class="btn secondary klein" data-ga-naar="standings">Volledig klassement</button></p>
         </div>
 
+        <div class="panel">
+          <h3>📅 Komende wedstrijden</h3>
+          <div id="overzicht-komend"><p class="muted">Laden...</p></div>
+          <p><button type="button" class="btn secondary klein" data-ga-naar="kalender">Naar de wedstrijden</button></p>
+        </div>
+
+        <div class="panel">
+          <h3>🎯 Laatste uitslagen</h3>
+          <div id="overzicht-uitslagen"><p class="muted">Laden...</p></div>
+        </div>
+
+        <div class="panel">
+          <h3>👥 Ploegen</h3>
+          <div id="overzicht-ploegen"><p class="muted">Laden...</p></div>
+          <p><button type="button" class="btn secondary klein" data-ga-naar="teams">Bekijk de ploegen</button></p>
+        </div>
       </section>
 
       <!-- LOCATIES -->
