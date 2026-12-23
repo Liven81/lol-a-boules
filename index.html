@@ -456,41 +456,11 @@
     </div>
 
     <div class="mijn-kaart alleen-kapitein hidden">
-      <h3>Alle wedstrijden van mijn ploeg</h3>
-      <p class="muted">Elke tegenstander één keer. Staat er nog geen datum bij, plan de wedstrijd dan met datum, uur en locatie.</p>
+      <h3>Mijn wedstrijden als kapitein</h3>
+      <p class="muted">Elke tegenstander één keer. Kies bij een wedstrijd datum, uur en locatie en klik op Plannen — klaar.</p>
       <div id="mogelijke-wedstrijden"><p class="muted">Laden...</p></div>
     </div>
 
-    <div class="mijn-kaart alleen-kapitein hidden">
-      <h3>Wedstrijd plannen als kapitein</h3>
-      <div id="uitdaag-blok">
-        <p class="muted">Ben je kapitein van een goedgekeurde ploeg, dan kan je hier zelf een tegenstander uitdagen: kies ploeg, datum, uur en locatie. Er wordt automatisch een vrij speelplein toegewezen en toeschouwers met meldingen aan krijgen een push.</p>
-      </div>
-      <form id="uitdaag-form" class="hidden">
-        <div class="form-veld">
-          <label for="uitdaag-eigen">Jouw ploeg (uitdager)</label>
-          <select id="uitdaag-eigen" required></select>
-        </div>
-        <div class="form-veld">
-          <label for="uitdaag-tegen">Tegenstander (uitgedaagde)</label>
-          <select id="uitdaag-tegen" required></select>
-        </div>
-        <div class="form-veld">
-          <label for="uitdaag-datum">Datum</label>
-          <input type="date" id="uitdaag-datum" required>
-        </div>
-        <div class="form-veld">
-          <label for="uitdaag-uur">Startuur</label>
-          <select id="uitdaag-uur" required></select>
-        </div>
-        <div class="form-veld">
-          <label for="uitdaag-locatie">Speellocatie</label>
-          <select id="uitdaag-locatie" required></select>
-        </div>
-        <p id="uitdaag-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
-        <button type="submit" class="btn primary" id="uitdaag-knop">Wedstrijd plannen</button>
-      </form>
-    </div>
   </div>
 
 </section>
