@@ -2361,7 +2361,7 @@ document.getElementById("kalender-lijst")?.addEventListener("submit", async (eve
 async function haalInstellingen() {
     const { data } = await supabaseClient
         .from("lol_cup_settings")
-        .select("registration_deadline, registration_closed, planning_open")
+        .select("registration_deadline, registration_closed, planning_open, rounds")
         .eq("id", 1).maybeSingle();
     return data || null;
 }
@@ -2432,6 +2432,8 @@ async function laadInschrijfBeheer() {
             .toISOString().slice(0, 16);
     }
     document.getElementById("inschrijf-gesloten").checked = !!inst.registration_closed;
+    const rondesKeuze = document.getElementById("rondes-keuze");
+    if (rondesKeuze) rondesKeuze.value = String(inst.rounds || 1);
     status.textContent = inst.planning_open
         ? "Planning is geopend: kapiteins zijn gemeld en kunnen wedstrijden inplannen."
         : inschrijvingenGesloten(inst)
@@ -2449,9 +2451,12 @@ document.getElementById("inschrijf-beheer-form")?.addEventListener("submit", asy
         p_deadline: waarde ? new Date(waarde).toISOString() : null,
         p_closed: document.getElementById("inschrijf-gesloten").checked
     });
-    melding.textContent = error
-        ? "Bewaren mislukt: " + (error.message || "probeer opnieuw.")
-        : "Bewaard.";
+    const rondes = Number(document.getElementById("rondes-keuze")?.value || 1);
+    const { error: rondesFout } = error ? { error: null }
+        : await supabaseClient.rpc("admin_lol_cup_set_rounds", { p_rounds: rondes });
+    melding.textContent = error || rondesFout
+        ? "Bewaren mislukt: " + ((error || rondesFout).message || "probeer opnieuw.")
+        : `Bewaard. ${rondes === 2 ? "Heen en terug" : "Enkel"} per paar.`;
     melding.classList.remove("hidden");
     await laadInschrijfBeheer();
     await laadInschrijfStatus();
@@ -2501,6 +2506,11 @@ function korteDatum(iso) {
     }).format(new Date(iso));
 }
 
+async function aantalRondes() {
+    const inst = await haalInstellingen();
+    return inst?.rounds === 2 ? 2 : 1;
+}
+
 async function planningIsOpen() {
     const inst = await haalInstellingen();
     if (!inst) return true;
@@ -2527,6 +2537,7 @@ async function laadMogelijkeWedstrijden() {
         `<option value="${locatie.id}">${escapeHtml(locatie.name)}</option>`).join("");
     const morgen = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE");
 
+    const rondes = await aantalRondes();
     houder.innerHTML = [...mijnKapiteinTeams].map(eigenId => {
         const tegenstanders = ploegen.filter(p => p.id !== eigenId);
         const kop = `<div class="kapitein-ploegkop"><strong>${escapeHtml(naam(eigenId))}</strong>
@@ -2534,28 +2545,34 @@ async function laadMogelijkeWedstrijden() {
         if (!tegenstanders.length) {
             return kop + '<p class="muted">Nog geen andere goedgekeurde ploegen.</p>';
         }
-        const kaarten = tegenstanders.map(tegen => {
-            const w = wedstrijdTussen(wedstrijden, eigenId, tegen.id);
+        const kaarten = tegenstanders.flatMap(tegen => {
+            const richtingen = rondes === 2
+                ? [{ thuis: eigenId, uit: tegen.id, label: "Heen" },
+                   { thuis: tegen.id, uit: eigenId, label: "Terug" }]
+                : [{ thuis: eigenId, uit: tegen.id, label: "" }];
+            return richtingen.map(({ thuis, uit, label }) => {
+            const w = wedstrijden.find(x => x.home_team_id === thuis && x.away_team_id === uit);
+            const titel = `${escapeHtml(naam(thuis))} – ${escapeHtml(naam(uit))}${label ? ` <span class="muted">(${label.toLowerCase()})</span>` : ""}`;
             if (w && w.score_status === "confirmed") {
                 return `<div class="wedstrijd-kaart klaar">
-                    <div class="wedstrijd-kaart-kop"><span>${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}</span>
+                    <div class="wedstrijd-kaart-kop"><span>${titel}</span>
                     <span class="status-chip klaar">Definitief ${w.home_score}–${w.away_score}</span></div></div>`;
             }
             if (w) {
                 return `<div class="wedstrijd-kaart gepland">
-                    <div class="wedstrijd-kaart-kop"><span>${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}</span>
+                    <div class="wedstrijd-kaart-kop"><span>${titel}</span>
                     <span class="status-chip gepland">Gepland · ${w.scheduled_at ? korteDatum(w.scheduled_at) : ""}</span></div>
                     <p><button type="button" class="btn secondary klein" data-ga-naar="kalender">Wijzigen in de kalender</button></p></div>`;
             }
             if (!open) {
                 return `<div class="wedstrijd-kaart">
-                    <div class="wedstrijd-kaart-kop"><span>${escapeHtml(naam(eigenId))} – ${escapeHtml(tegen.name)}</span>
+                    <div class="wedstrijd-kaart-kop"><span>${titel}</span>
                     <span class="status-chip">Te plannen na de deadline</span></div></div>`;
             }
             return `<div class="wedstrijd-kaart">
-                <div class="wedstrijd-kaart-kop"><span>${escapeHtml(naam(eigenId))} – ${escapeHtml(tegen.name)}</span>
+                <div class="wedstrijd-kaart-kop"><span>${titel}</span>
                 <span class="status-chip open">Te plannen</span></div>
-                <form class="plan-formulier" data-plan-form novalidate data-eigen="${eigenId}" data-tegen="${tegen.id}">
+                <form class="plan-formulier" data-plan-form novalidate data-eigen="${thuis}" data-tegen="${uit}">
                     <label>Datum<input type="date" name="datum" value="${morgen}" required></label>
                     <label>Uur<select name="uur">${uurOpties.join("")}</select></label>
                     <label>Locatie<select name="locatie">${locatieOpties}</select></label>
@@ -2563,6 +2580,7 @@ async function laadMogelijkeWedstrijden() {
                 </form>
                 <p class="wedstrijd-melding hidden" data-plan-melding aria-live="polite"></p>
             </div>`;
+            });
         }).join("");
         return kop + kaarten;
     }).join("");
@@ -2630,14 +2648,19 @@ async function laadMatrix() {
     const rijen = ploegen.map(rij => {
         const cellen = ploegen.map(kolom => {
             if (rij.id === kolom.id) return '<td class="matrix-zelf">—</td>';
-            const w = wedstrijdTussen(wedstrijden, rij.id, kolom.id);
-            if (!w) return '<td class="muted">nog te plannen</td>';
-            if (w.score_status === "confirmed") {
-                const score = w.home_team_id === rij.id
-                    ? `${w.home_score}–${w.away_score}` : `${w.away_score}–${w.home_score}`;
-                return `<td><strong>${score}</strong></td>`;
-            }
-            return `<td>${w.scheduled_at ? korteDatum(w.scheduled_at) : "gepland"}</td>`;
+            const paar = wedstrijden.filter(w =>
+                (w.home_team_id === rij.id && w.away_team_id === kolom.id)
+                || (w.home_team_id === kolom.id && w.away_team_id === rij.id));
+            if (!paar.length) return '<td class="muted">nog te plannen</td>';
+            const regels = paar.map(w => {
+                if (w.score_status === "confirmed") {
+                    const score = w.home_team_id === rij.id
+                        ? `${w.home_score}–${w.away_score}` : `${w.away_score}–${w.home_score}`;
+                    return `<strong>${score}</strong>`;
+                }
+                return w.scheduled_at ? korteDatum(w.scheduled_at) : "gepland";
+            }).join("<br>");
+            return `<td>${regels}</td>`;
         }).join("");
         return `<tr><th>${escapeHtml(rij.name)}</th>${cellen}</tr>`;
     }).join("");
