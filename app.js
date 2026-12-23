@@ -2388,7 +2388,30 @@ async function laadInschrijfStatus() {
     const kaart = document.getElementById("inschrijf-kaart");
     if (!balk) return;
     const inst = await haalInstellingen();
-    if (!inst) return;
+    const banner = document.getElementById("deadline-banner");
+    if (!inst) { banner?.classList.add("hidden"); return; }
+    const deadlineTekst = inst.registration_deadline
+        ? new Intl.DateTimeFormat("nl-BE", {
+            weekday: "long", day: "numeric", month: "long", year: "numeric",
+            hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels"
+        }).format(new Date(inst.registration_deadline))
+        : null;
+    if (banner) {
+        if (inst.planning_open) {
+            banner.textContent = "De inschrijvingen zijn afgesloten. Kapiteins kunnen nu wedstrijden inplannen via Mijn LOL CUP.";
+            banner.classList.remove("hidden");
+        } else if (inschrijvingenGesloten(inst)) {
+            banner.textContent = "De inschrijvingen voor LOL CUP 2027 zijn afgesloten.";
+            banner.classList.remove("hidden");
+        } else if (deadlineTekst) {
+            const dagen = Math.ceil((new Date(inst.registration_deadline) - new Date()) / 86400000);
+            banner.innerHTML = `Inschrijven kan tot <strong>${deadlineTekst}</strong>${dagen >= 0 ? ` — nog ${dagen} dag${dagen === 1 ? "" : "en"}` : ""}. <button type="button" class="tekstknop" data-ga-naar="inschrijven">Schrijf je ploeg in</button>`;
+            banner.classList.remove("hidden");
+            banner.querySelector("[data-ga-naar]")?.addEventListener("click", () => showView("inschrijven"));
+        } else {
+            banner.classList.add("hidden");
+        }
+    }
     if (inschrijvingenGesloten(inst)) {
         balk.textContent = inst.planning_open
             ? "De inschrijvingen zijn afgesloten. Kapiteins kunnen nu wedstrijden inplannen via Mijn LOL CUP."
