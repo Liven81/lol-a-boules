@@ -185,61 +185,46 @@ adminButton.addEventListener("click", async () => {
 // 4. Speellocaties ophalen
 async function laadLocaties() {
     const locatieLijst = document.getElementById("locatie-lijst");
-
-    if (!locatieLijst) {
-        return;
-    }
-
+    if (!locatieLijst) return;
     locatieLijst.innerHTML = "<p>Locaties laden...</p>";
 
-    const { data: locaties, error: locatieFout } = await supabaseClient
-        .from("venues")
-        .select("id, name")
-        .eq("is_active", true)
-        .order("name");
+    const [{ data: locaties, error: locatieFout },
+           { data: pleinen },
+           { data: wedstrijden }] = await Promise.all([
+        supabaseClient.from("venues").select("id, name, address")
+            .eq("is_active", true).order("name"),
+        supabaseClient.from("courts").select("id, venue_id, name").eq("is_active", true),
+        supabaseClient.from("matches").select("court_id, scheduled_at, score_status")
+            .gte("scheduled_at", new Date().toISOString())
+    ]);
 
-    if (locatieFout) {
-        locatieLijst.innerHTML =
-            "<p>De locaties konden niet worden geladen.</p>";
-
-        console.error("Fout bij ophalen locaties:", locatieFout.message);
+    if (locatieFout || !locaties?.length) {
+        locatieLijst.innerHTML = "<p>De locaties konden niet worden geladen.</p>";
         return;
     }
 
-    if (!locaties || locaties.length === 0) {
-        locatieLijst.innerHTML =
-            "<p>Er zijn nog geen locaties beschikbaar.</p>";
-        return;
-    }
-
-    const { data: pleinen, error: pleinFout } = await supabaseClient
-        .from("courts")
-        .select("id, venue_id")
-        .eq("is_active", true);
-
-    if (pleinFout) {
-        locatieLijst.innerHTML =
-            "<p>De speelpleinen konden niet worden geladen.</p>";
-
-        console.error("Fout bij ophalen speelpleinen:", pleinFout.message);
-        return;
-    }
-
+    const pleinLocatie = new Map((pleinen || []).map(p => [p.id, p.venue_id]));
     locatieLijst.innerHTML = locaties.map(locatie => {
-        const aantal = (pleinen || []).filter(
-            plein => plein.venue_id === locatie.id
-        ).length;
-
-        const tekst = aantal === 1 ? "speelplein" : "speelpleinen";
-
+        const eigenPleinen = (pleinen || []).filter(p => p.venue_id === locatie.id);
+        const komend = (wedstrijden || []).filter(w =>
+            pleinLocatie.get(w.court_id) === locatie.id
+            && w.score_status !== "confirmed").length;
+        const route = "https://www.google.com/maps/search/?api=1&query="
+            + encodeURIComponent(`${locatie.name} ${locatie.address || ""} Wichelen`);
         return `
-            <div class="locatie-kaart">
-                <h3>${locatie.name}</h3>
-                <p class="locatie-aantal">
-                    <strong>${aantal}</strong> ${tekst}
-                </p>
-            </div>
-        `;
+            <article class="locatie-kaart">
+                <div class="locatie-kop">
+                    <span class="locatie-icoon" aria-hidden="true">🎯</span>
+                    <h3>${escapeHtml(locatie.name)}</h3>
+                </div>
+                ${locatie.address ? `<p class="muted">📍 ${escapeHtml(locatie.address)}</p>` : ""}
+                <p><strong>${eigenPleinen.length}</strong> speelplein${eigenPleinen.length === 1 ? "" : "en"}
+                   ${eigenPleinen.length ? `<span class="muted">(${eigenPleinen.map(p => escapeHtml(p.name)).join(", ")})</span>` : ""}</p>
+                <p class="muted">${komend
+                    ? `${komend} komende wedstrijd${komend === 1 ? "" : "en"} gepland`
+                    : "Nog geen wedstrijden gepland"}</p>
+                <a class="btn secondary klein" href="${route}" target="_blank" rel="noopener">Route naar hier</a>
+            </article>`;
     }).join("");
 }
 async function laadWedstrijdkalender() {
