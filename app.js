@@ -2573,3 +2573,17 @@ async function laadMatrix() {
 
 laadInschrijfStatus();
 laadMatrix();
+
+
+document.getElementById("inschrijvingen-reset-knop")?.addEventListener("click", async () => {
+    if (!confirm("Einddatum wissen en inschrijvingen terug openzetten?")) return;
+    const melding = document.getElementById("inschrijf-beheer-melding");
+    const { error } = await supabaseClient.rpc("admin_lol_cup_reset_registration");
+    melding.textContent = error
+        ? "Terug openzetten mislukt: " + (error.message || "probeer opnieuw.")
+        : "Inschrijvingen staan terug open, einddatum gewist.";
+    melding.classList.remove("hidden");
+    document.getElementById("inschrijf-deadline").value = "";
+    await laadInschrijfBeheer();
+    await laadInschrijfStatus();
+});
