@@ -2166,6 +2166,11 @@ async function laadUitdaagFormulier() {
             const tijd = `${String(Math.floor(minuten / 60)).padStart(2, "0")}:${String(minuten % 60).padStart(2, "0")}`;
             uurSelect.innerHTML += `<option value="${tijd}"${tijd === "19:30" ? " selected" : ""}>${tijd}</option>`;
         }
+        if (!(await planningIsOpen())) {
+            blok.innerHTML = '<p class="muted">Wedstrijden plannen kan pas na de inschrijfdeadline. Je ziet hierboven al alle mogelijke wedstrijden van je ploeg.</p>';
+            formulier.classList.add("hidden");
+            return;
+        }
         blok.innerHTML = '<p class="muted">Kies wie je uitdaagt, wanneer en waar. Een vrij speelplein wordt automatisch toegewezen; toeschouwers met meldingen aan krijgen een push.</p>';
         formulier.classList.remove("hidden");
     } catch (fout) {
