@@ -1725,3 +1725,69 @@ td.matrix-zelf { background: rgba(0,0,0,0.05); }
     .locaties-hero { grid-template-columns: 1fr; }
     .locaties-hero img { height: 200px; }
 }
+
+/* ========================================
+   Smartphone en tablet: alles past
+   ======================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: hidden; }
+img, video { max-width: 100%; height: auto; }
+.locaties-hero img { height: 260px; }
+
+/* Navigatie: horizontaal scrollbaar op smal scherm, geen afbreking */
+nav {
+    display: flex; flex-wrap: nowrap; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    max-width: 100%;
+}
+nav::-webkit-scrollbar { display: none; }
+nav button { flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
+
+/* Aanraakdoelen en geen iOS-zoom bij invoer */
+button, .btn, a.btn { min-height: 44px; }
+input, select, textarea { font-size: 16px; max-width: 100%; }
+
+/* Lange woorden en e-mailadressen breken netjes af */
+.panel, .mijn-kaart, .wedstrijd-kaart, .locatie-kaart,
+.kalender-wedstrijd, .deadline-banner { overflow-wrap: anywhere; }
+
+/* Tabellen scrollen binnen hun kaart, niet de hele pagina */
+.klassement-tabel-wrap, .matrix-houder {
+    overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%;
+}
+
+@media (max-width: 900px) {
+    .locatie-raster { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .locaties-hero { grid-template-columns: 1fr; }
+    .locaties-hero img { height: 220px; width: 100%; object-fit: cover; }
+}
+
+@media (max-width: 640px) {
+    .wrap { width: calc(100% - 20px); }
+    .panel { padding: 16px 14px; border-radius: 16px; }
+    .hero { padding: 22px 18px; }
+    .hero h1 { font-size: 1.7rem; line-height: 1.15; }
+    .deadline-banner { margin-left: 10px; margin-right: 10px; font-size: 0.95em; }
+    .locatie-raster { grid-template-columns: 1fr; }
+    .locaties-hero img { height: 180px; }
+    .plan-formulier { grid-template-columns: 1fr 1fr; }
+    .plan-formulier label:last-of-type { grid-column: 1 / -1; }
+    .plan-formulier button { grid-column: 1 / -1; width: 100%; }
+    .wedstrijd-kaart-kop { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .kapitein-ploegkop { flex-direction: column; gap: 2px; }
+    .speler-rij { flex-wrap: wrap; }
+    .reactie-formulier { flex-direction: column; }
+    .reactie-formulier button { width: 100%; }
+    .wedstrijd-acties { display: flex; flex-wrap: wrap; gap: 8px; }
+    .wedstrijd-acties .btn { flex: 1 1 auto; }
+    .score-formulier, .score-invoer { flex-wrap: wrap; }
+    #refresh-knop, .refresh-knop { bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 420px) {
+    nav button { padding: 9px 12px; font-size: 0.9rem; }
+    .hero h1 { font-size: 1.45rem; }
+    .plan-formulier { grid-template-columns: 1fr; }
+    .plan-formulier label { grid-column: 1 / -1; }
+    .status-chip { white-space: normal; }
+}
