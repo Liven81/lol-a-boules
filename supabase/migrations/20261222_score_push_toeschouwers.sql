@@ -1118,3 +1118,29 @@ begin
 end;
 $$;
 grant execute on function public.admin_lol_cup_reset_registration() to authenticated;
+
+-- Wedstrijden kunnen pas gepland worden eens de inschrijfdeadline
+-- gepasseerd is (of de beheerder de planning geopend heeft).
+create or replace function public.matches_planning_gate()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.lol_cup_settings
+    where id = 1
+      and (planning_open
+           or (registration_deadline is not null and now() > registration_deadline))
+  ) then
+    raise exception 'Wedstrijden plannen kan pas na de inschrijfdeadline.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists matches_planning_gate on public.matches;
+create trigger matches_planning_gate
+  before insert on public.matches
+  for each row execute function public.matches_planning_gate();
