@@ -8,6 +8,7 @@ const views = {
 overview: ["De competitie", "Alles voor LOL à boules 2027 op één plek."],
 standings: ["Het klassement", "Volg de strijd om de eerste plaats."],
 kalender: ["Wedstrijdkalender", "Ontdek wanneer en waar de ploegen spelen."],
+matrix: ["Wedstrijdmatrix", "Alle wedstrijden in één overzicht."],
 matches: ["Wedstrijdbeheer", "Plan en beheer de wedstrijden."],
 locaties: ["Onze speellocaties", "Ontdek onze pleinen en ontmoetingsplaatsen."],
 teams: ["De teams", "Leer de deelnemende teams kennen."],
@@ -115,6 +116,9 @@ async function controleerBeheerder() {
     }
 
     // Het wedstrijdformulier alleen tonen aan beheerders
+    document.getElementById("inschrijf-beheer-blok")?.classList.toggle(
+        "hidden", !beheerderIngelogd);
+    if (beheerderIngelogd) laadInschrijfBeheer();
     wedstrijdFormulierContainer?.classList.toggle(
         "hidden",
         !beheerderIngelogd
@@ -1265,6 +1269,7 @@ async function laadMijnStatus() {
     document.querySelectorAll(".alleen-deelnemer").forEach(el =>
         el.classList.toggle("hidden", !mijnDeelnemerTeams.size));
     if (mijnDeelnemerTeams.size) await laadMijnPloeg();
+    if (mijnKapiteinTeams.size) await laadMogelijkeWedstrijden();
 
     await laadKapiteinTaken();
     if (window.lolLaadUitdaag) await window.lolLaadUitdaag();
@@ -2354,3 +2359,186 @@ document.getElementById("kalender-lijst")?.addEventListener("submit", async (eve
     await pokePushVerzender();
     await laadWedstrijdkalender();
 });
+
+
+async function haalInstellingen() {
+    const { data } = await supabaseClient
+        .from("lol_cup_settings")
+        .select("registration_deadline, registration_closed, planning_open")
+        .eq("id", 1).maybeSingle();
+    return data || null;
+}
+
+function inschrijvingenGesloten(inst) {
+    if (!inst) return false;
+    return inst.registration_closed
+        || (inst.registration_deadline && new Date(inst.registration_deadline) < new Date());
+}
+
+async function laadInschrijfStatus() {
+    const balk = document.getElementById("inschrijf-status");
+    const kaart = document.getElementById("inschrijf-kaart");
+    if (!balk) return;
+    const inst = await haalInstellingen();
+    if (!inst) return;
+    if (inschrijvingenGesloten(inst)) {
+        balk.textContent = inst.planning_open
+            ? "De inschrijvingen zijn afgesloten. Kapiteins kunnen nu wedstrijden inplannen via Mijn LOL CUP."
+            : "De inschrijvingen voor LOL CUP 2027 zijn afgesloten.";
+        balk.classList.remove("hidden");
+        kaart?.classList.add("hidden");
+    } else if (inst.registration_deadline) {
+        const datum = new Intl.DateTimeFormat("nl-BE", {
+            weekday: "long", day: "numeric", month: "long", year: "numeric",
+            hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels"
+        }).format(new Date(inst.registration_deadline));
+        balk.textContent = `Inschrijven kan tot ${datum}.`;
+        balk.classList.remove("hidden");
+        kaart?.classList.remove("hidden");
+    }
+}
+
+async function laadInschrijfBeheer() {
+    const status = document.getElementById("inschrijf-beheer-status");
+    if (!status) return;
+    const inst = await haalInstellingen();
+    if (!inst) { status.textContent = "Instellingen nog niet actief: voer eerst het SQL-bestand opnieuw uit."; return; }
+    const deadlineVeld = document.getElementById("inschrijf-deadline");
+    if (deadlineVeld && inst.registration_deadline) {
+        const d = new Date(inst.registration_deadline);
+        deadlineVeld.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+            .toISOString().slice(0, 16);
+    }
+    document.getElementById("inschrijf-gesloten").checked = !!inst.registration_closed;
+    status.textContent = inst.planning_open
+        ? "Planning is geopend: kapiteins zijn gemeld en kunnen wedstrijden inplannen."
+        : inschrijvingenGesloten(inst)
+            ? "Inschrijvingen zijn afgesloten."
+            : inst.registration_deadline
+                ? "Inschrijvingen open tot de einddatum hieronder."
+                : "Inschrijvingen open, nog geen einddatum ingesteld.";
+}
+
+document.getElementById("inschrijf-beheer-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const melding = document.getElementById("inschrijf-beheer-melding");
+    const waarde = document.getElementById("inschrijf-deadline").value;
+    const { error } = await supabaseClient.rpc("admin_lol_cup_set_registration", {
+        p_deadline: waarde ? new Date(waarde).toISOString() : null,
+        p_closed: document.getElementById("inschrijf-gesloten").checked
+    });
+    melding.textContent = error
+        ? "Bewaren mislukt: " + (error.message || "probeer opnieuw.")
+        : "Bewaard.";
+    melding.classList.remove("hidden");
+    await laadInschrijfBeheer();
+    await laadInschrijfStatus();
+});
+
+document.getElementById("planning-openen-knop")?.addEventListener("click", async (event) => {
+    if (!confirm("Inschrijvingen afsluiten en alle kapiteins melden dat ze wedstrijden kunnen inplannen?")) return;
+    const knop = event.currentTarget;
+    const melding = document.getElementById("inschrijf-beheer-melding");
+    knop.disabled = true;
+    const { data, error } = await supabaseClient.rpc("admin_lol_cup_open_planning");
+    knop.disabled = false;
+    melding.textContent = error
+        ? "Mislukt: " + (error.message || "probeer opnieuw.")
+        : `Inschrijvingen afgesloten. ${data} kapitein(s) gemeld per push en e-mailwachtrij.`;
+    melding.classList.remove("hidden");
+    if (!error) await pokePushVerzender();
+    await laadInschrijfBeheer();
+    await laadInschrijfStatus();
+});
+
+async function haalPloegenEnWedstrijden() {
+    const { data: competitie } = await supabaseClient
+        .from("competitions").select("id").eq("season_year", 2027).limit(1).maybeSingle();
+    if (!competitie) return { ploegen: [], wedstrijden: [] };
+    const [{ data: ploegen }, { data: wedstrijden }] = await Promise.all([
+        supabaseClient.from("teams").select("id, name")
+            .eq("competition_id", competitie.id)
+            .eq("status", "approved").order("name"),
+        supabaseClient.from("matches")
+            .select("id, home_team_id, away_team_id, scheduled_at, court_id, score_status, home_score, away_score")
+            .eq("competition_id", competitie.id)
+    ]);
+    return { ploegen: ploegen || [], wedstrijden: wedstrijden || [] };
+}
+
+function wedstrijdTussen(wedstrijden, a, b) {
+    return wedstrijden.find(w =>
+        (w.home_team_id === a && w.away_team_id === b)
+        || (w.home_team_id === b && w.away_team_id === a));
+}
+
+function korteDatum(iso) {
+    return new Intl.DateTimeFormat("nl-BE", {
+        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+        timeZone: "Europe/Brussels"
+    }).format(new Date(iso));
+}
+
+async function laadMogelijkeWedstrijden() {
+    const houder = document.getElementById("mogelijke-wedstrijden");
+    if (!houder || !mijnKapiteinTeams.size) return;
+    const { ploegen, wedstrijden } = await haalPloegenEnWedstrijden();
+    const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
+    houder.innerHTML = [...mijnKapiteinTeams].map(eigenId => {
+        const tegenstanders = ploegen.filter(p => p.id !== eigenId);
+        if (!tegenstanders.length) {
+            return `<p><strong>${escapeHtml(naam(eigenId))}</strong></p><p class="muted">Nog geen andere goedgekeurde ploegen.</p>`;
+        }
+        const rijen = tegenstanders.map(tegen => {
+            const w = wedstrijdTussen(wedstrijden, eigenId, tegen.id);
+            if (!w) {
+                return `<div class="mogelijke-rij"><span>${escapeHtml(naam(eigenId))} – ${escapeHtml(tegen.name)}</span>
+                    <button type="button" class="btn secondary klein" data-plan-tegen="${tegen.id}" data-plan-eigen="${eigenId}">Plan deze wedstrijd</button></div>`;
+            }
+            const stand = w.score_status === "confirmed"
+                ? `definitief ${w.home_score}–${w.away_score}`
+                : w.scheduled_at ? korteDatum(w.scheduled_at) : "gepland";
+            return `<div class="mogelijke-rij"><span>${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}</span><span class="muted">${stand}</span></div>`;
+        }).join("");
+        return `<p><strong>${escapeHtml(naam(eigenId))}</strong></p>${rijen}`;
+    }).join("");
+    houder.querySelectorAll("[data-plan-tegen]").forEach(knop => {
+        knop.addEventListener("click", () => {
+            const eigen = document.getElementById("uitdaag-eigen");
+            const tegen = document.getElementById("uitdaag-tegen");
+            if (eigen) eigen.value = knop.dataset.planEigen;
+            if (tegen) tegen.value = knop.dataset.planTegen;
+            document.getElementById("uitdaag-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+    });
+}
+
+async function laadMatrix() {
+    const houder = document.getElementById("matrix-inhoud");
+    if (!houder) return;
+    const { ploegen, wedstrijden } = await haalPloegenEnWedstrijden();
+    if (ploegen.length < 2) {
+        houder.innerHTML = '<p class="muted">Zodra er minstens twee ploegen goedgekeurd zijn, verschijnt hier de volledige wedstrijdmatrix.</p>';
+        return;
+    }
+    const kop = ploegen.map(p => `<th>${escapeHtml(p.name)}</th>`).join("");
+    const rijen = ploegen.map(rij => {
+        const cellen = ploegen.map(kolom => {
+            if (rij.id === kolom.id) return '<td class="matrix-zelf">—</td>';
+            const w = wedstrijdTussen(wedstrijden, rij.id, kolom.id);
+            if (!w) return '<td class="muted">nog te plannen</td>';
+            if (w.score_status === "confirmed") {
+                const score = w.home_team_id === rij.id
+                    ? `${w.home_score}–${w.away_score}` : `${w.away_score}–${w.home_score}`;
+                return `<td><strong>${score}</strong></td>`;
+            }
+            return `<td>${w.scheduled_at ? korteDatum(w.scheduled_at) : "gepland"}</td>`;
+        }).join("");
+        return `<tr><th>${escapeHtml(rij.name)}</th>${cellen}</tr>`;
+    }).join("");
+    houder.innerHTML = `<table class="matrix"><thead><tr><th></th>${kop}</tr></thead><tbody>${rijen}</tbody></table>
+        <p class="muted">Lees per rij: de score of datum van die ploeg tegen elke tegenstander. Thuisploeg staat vooraan in de kalender.</p>`;
+}
+
+laadInschrijfStatus();
+laadMatrix();
