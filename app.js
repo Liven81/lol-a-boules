@@ -2556,11 +2556,11 @@ async function laadMogelijkeWedstrijden() {
             return `<div class="wedstrijd-kaart">
                 <div class="wedstrijd-kaart-kop"><span>${escapeHtml(naam(eigenId))} – ${escapeHtml(tegen.name)}</span>
                 <span class="status-chip open">Te plannen</span></div>
-                <form class="plan-formulier" data-plan-form data-eigen="${eigenId}" data-tegen="${tegen.id}">
+                <form class="plan-formulier" data-plan-form novalidate data-eigen="${eigenId}" data-tegen="${tegen.id}">
                     <label>Datum<input type="date" name="datum" value="${morgen}" required></label>
                     <label>Uur<select name="uur">${uurOpties.join("")}</select></label>
                     <label>Locatie<select name="locatie">${locatieOpties}</select></label>
-                    <button type="submit" class="btn primary klein">Plannen</button>
+                    <button type="button" class="btn primary klein" data-plan-knop>Plannen</button>
                 </form>
                 <p class="wedstrijd-melding hidden" data-plan-melding aria-live="polite"></p>
             </div>`;
@@ -2569,23 +2569,39 @@ async function laadMogelijkeWedstrijden() {
     }).join("");
 
     houder.querySelectorAll("[data-plan-form]").forEach(formulier => {
-        formulier.addEventListener("submit", async (event) => {
-            event.preventDefault();
+        const plan = async () => {
             const melding = formulier.parentElement.querySelector("[data-plan-melding]");
-            const knop = formulier.querySelector("button[type='submit']");
-            const gegevens = new FormData(formulier);
-            const start = new Date(`${gegevens.get("datum")}T${gegevens.get("uur")}:00`);
-            knop.disabled = true;
-            knop.textContent = "Plannen...";
-            const { error } = await supabaseClient.rpc("captain_plan_lol_cup_match", {
-                p_challenger_team_id: formulier.dataset.eigen,
-                p_opponent_team_id: formulier.dataset.tegen,
-                p_scheduled_at: start.toISOString(),
-                p_venue_id: gegevens.get("locatie")
-            });
-            if (error) {
-                melding.textContent = "Plannen mislukt: " + (error.message || "probeer opnieuw.");
+            const knop = formulier.querySelector("[data-plan-knop]");
+            const toonMelding = (tekst) => {
+                melding.textContent = tekst;
                 melding.classList.remove("hidden");
+                melding.scrollIntoView({ behavior: "smooth", block: "center" });
+            };
+            const gegevens = new FormData(formulier);
+            const datum = gegevens.get("datum");
+            const uur = gegevens.get("uur");
+            const locatie = gegevens.get("locatie");
+            if (!datum || !uur || !locatie) {
+                toonMelding("Vul datum, uur en locatie in.");
+                return;
+            }
+            const start = new Date(`${datum}T${uur}:00`);
+            if (Number.isNaN(start.getTime()) || start <= new Date()) {
+                toonMelding("Kies een datum en uur in de toekomst.");
+                return;
+            }
+            knop.disabled = true;
+            knop.textContent = "Bezig met plannen...";
+            try {
+                const { error } = await supabaseClient.rpc("captain_plan_lol_cup_match", {
+                    p_challenger_team_id: formulier.dataset.eigen,
+                    p_opponent_team_id: formulier.dataset.tegen,
+                    p_scheduled_at: start.toISOString(),
+                    p_venue_id: locatie
+                });
+                if (error) throw error;
+            } catch (fout) {
+                toonMelding("Plannen mislukt: " + (fout.message || "probeer opnieuw."));
                 knop.disabled = false;
                 knop.textContent = "Plannen";
                 return;
@@ -2594,7 +2610,9 @@ async function laadMogelijkeWedstrijden() {
             await laadWedstrijdkalender();
             await laadMogelijkeWedstrijden();
             await laadMatrix();
-        });
+        };
+        formulier.querySelector("[data-plan-knop]").addEventListener("click", plan);
+        formulier.addEventListener("submit", (event) => { event.preventDefault(); plan(); });
     });
 }
 
