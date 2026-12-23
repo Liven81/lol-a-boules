@@ -445,7 +445,7 @@ try {
                     <button type="button" class="btn secondary klein" data-actie="reacties" data-match="${wedstrijd.id}">💬 Reacties</button>
                 </div>
 
-                <div class="wedstrijd-detail hidden" data-detail="${wedstrijd.id}"></div>
+                <div class="wedstrijd-detail" data-detail="${wedstrijd.id}"><p class="muted">Reacties laden...</p></div>
             </article>
         `;
     }).join("");
@@ -1671,9 +1671,10 @@ async function laadWedstrijdTellers() {
         .in("match_id", ids);
     const { data: reacties, error: reactieFout } = await supabaseClient
         .from("match_comments")
-        .select("match_id")
+        .select("id, match_id, user_id, display_name, body, created_at")
         .in("match_id", ids)
-        .eq("is_deleted", false);
+        .eq("is_deleted", false)
+        .order("created_at", { ascending: true });
 
     toeschouwersActief = !inschrijfFout && !reactieFout;
     (inschrijvingen || []).forEach(rij => {
@@ -1685,6 +1686,23 @@ async function laadWedstrijdTellers() {
     });
 
     ids.forEach(id => {
+        const detail = document.querySelector(`[data-detail="${id}"]`);
+        if (detail && !detail.dataset.geopend) {
+            const eigen = (reacties || []).filter(r => r.match_id === id);
+            detail.innerHTML = `
+                <div class="reacties">${eigen.length ? eigen.map(reactie => `
+                    <div class="reactie">
+                        <strong>${escapeHtml(reactie.display_name || "Toeschouwer")}</strong>
+                        <span class="muted">${new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" }).format(new Date(reactie.created_at))}</span>
+                        <p>${escapeHtml(reactie.body)}</p>
+                    </div>`).join("") : '<p class="muted">Nog geen reacties op deze wedstrijd.</p>'}</div>
+                ${mijnGebruiker
+                    ? `<form class="reactie-formulier" data-reactie-form="${id}">
+                           <input type="text" name="tekst" maxlength="500" placeholder="Geef commentaar op deze wedstrijd…" required>
+                           <button type="button" class="btn secondary klein" data-reactie-knop>Plaats reactie</button>
+                       </form>`
+                    : `<p class="muted">Log in via <button type="button" class="tekstknop" data-actie="login">Mijn LOL CUP</button> om commentaar te geven.</p>`}`;
+        }
         const tellers = document.querySelector(`[data-tellers="${id}"]`);
         if (tellers) {
             tellers.textContent = "";
