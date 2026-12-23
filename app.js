@@ -218,8 +218,7 @@ async function laadLocaties() {
                     <h3>${escapeHtml(locatie.name)}</h3>
                 </div>
                 ${locatie.address ? `<p class="muted">📍 ${escapeHtml(locatie.address)}</p>` : ""}
-                <p><strong>${eigenPleinen.length}</strong> speelplein${eigenPleinen.length === 1 ? "" : "en"}
-                   ${eigenPleinen.length ? `<span class="muted">(${eigenPleinen.map(p => escapeHtml(p.name)).join(", ")})</span>` : ""}</p>
+                <p><strong>${eigenPleinen.length}</strong> speelplein${eigenPleinen.length === 1 ? "" : "en"}</p>
                 <p class="muted">${komend
                     ? `${komend} komende wedstrijd${komend === 1 ? "" : "en"} gepland`
                     : "Nog geen wedstrijden gepland"}</p>
