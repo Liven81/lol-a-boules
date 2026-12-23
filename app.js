@@ -2702,3 +2702,65 @@ document.querySelectorAll("[data-wedstrijd-tab]").forEach(knop => {
         if (tab === "matrix") laadMatrix();
     });
 });
+
+
+async function laadOverzicht() {
+    const { ploegen, wedstrijden } = await haalPloegenEnWedstrijden();
+    const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
+
+    const klassementHouder = document.getElementById("overzicht-klassement");
+    if (klassementHouder) {
+        const rijen = new Map(ploegen.map(p => [p.id,
+            { naam: p.name, gewonnen: 0, voor: 0, tegen: 0 }]));
+        wedstrijden.filter(w => w.score_status === "confirmed").forEach(w => {
+            const thuis = rijen.get(w.home_team_id), uit = rijen.get(w.away_team_id);
+            if (!thuis || !uit) return;
+            thuis.voor += w.home_score; thuis.tegen += w.away_score;
+            uit.voor += w.away_score; uit.tegen += w.home_score;
+            if (w.home_score > w.away_score) thuis.gewonnen++; else uit.gewonnen++;
+        });
+        const top = [...rijen.values()].sort((a, b) =>
+            b.gewonnen - a.gewonnen || (b.voor - b.tegen) - (a.voor - a.tegen)).slice(0, 5);
+        klassementHouder.innerHTML = top.length
+            ? `<ol class="overzicht-lijst">${top.map(r =>
+                `<li><strong>${escapeHtml(r.naam)}</strong> <span class="muted">${r.gewonnen} gewonnen · saldo ${r.voor - r.tegen > 0 ? "+" : ""}${r.voor - r.tegen}</span></li>`).join("")}</ol>`
+            : '<p class="muted">Nog geen ploegen goedgekeurd.</p>';
+    }
+
+    const komendHouder = document.getElementById("overzicht-komend");
+    if (komendHouder) {
+        const komend = wedstrijden
+            .filter(w => w.score_status !== "confirmed" && w.scheduled_at
+                && new Date(w.scheduled_at) >= new Date(Date.now() - 86400000))
+            .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at))
+            .slice(0, 5);
+        komendHouder.innerHTML = komend.length
+            ? `<ul class="overzicht-lijst">${komend.map(w =>
+                `<li><strong>${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}</strong><br>
+                 <span class="muted">${korteDatum(w.scheduled_at)}${w.score_status === "submitted" ? " · score wacht op bevestiging" : ""}</span></li>`).join("")}</ul>`
+            : '<p class="muted">Nog geen wedstrijden gepland.</p>';
+    }
+
+    const uitslagenHouder = document.getElementById("overzicht-uitslagen");
+    if (uitslagenHouder) {
+        const uitslagen = wedstrijden
+            .filter(w => w.score_status === "confirmed")
+            .sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at))
+            .slice(0, 5);
+        uitslagenHouder.innerHTML = uitslagen.length
+            ? `<ul class="overzicht-lijst">${uitslagen.map(w =>
+                `<li><strong>${escapeHtml(naam(w.home_team_id))} ${w.home_score}–${w.away_score} ${escapeHtml(naam(w.away_team_id))}</strong><br>
+                 <span class="muted">${w.scheduled_at ? korteDatum(w.scheduled_at) : ""}</span></li>`).join("")}</ul>`
+            : '<p class="muted">Nog geen definitieve uitslagen.</p>';
+    }
+
+    const ploegenHouder = document.getElementById("overzicht-ploegen");
+    if (ploegenHouder) {
+        ploegenHouder.innerHTML = ploegen.length
+            ? `<p><strong>${ploegen.length}</strong> ploeg${ploegen.length === 1 ? "" : "en"} doen mee:</p>
+               <p>${ploegen.map(p => escapeHtml(p.name)).join(" · ")}</p>`
+            : '<p class="muted">Nog geen ploegen goedgekeurd.</p>';
+    }
+}
+laadOverzicht();
+laadKlassement();
