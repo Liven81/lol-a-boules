@@ -2510,9 +2510,19 @@ function korteDatum(iso) {
     }).format(new Date(iso));
 }
 
+async function planningIsOpen() {
+    const inst = await haalInstellingen();
+    if (!inst) return true;
+    return inst.planning_open
+        || (inst.registration_deadline && new Date(inst.registration_deadline) < new Date());
+}
+
 async function laadMogelijkeWedstrijden() {
     const houder = document.getElementById("mogelijke-wedstrijden");
     if (!houder || !mijnKapiteinTeams.size) return;
+    const open = await planningIsOpen();
+    const formulier = document.getElementById("uitdaag-form");
+    if (formulier && !open) formulier.classList.add("hidden");
     const { ploegen, wedstrijden } = await haalPloegenEnWedstrijden();
     const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
     houder.innerHTML = [...mijnKapiteinTeams].map(eigenId => {
@@ -2524,7 +2534,9 @@ async function laadMogelijkeWedstrijden() {
             const w = wedstrijdTussen(wedstrijden, eigenId, tegen.id);
             if (!w) {
                 return `<div class="mogelijke-rij"><span>${escapeHtml(naam(eigenId))} – ${escapeHtml(tegen.name)}</span>
-                    <button type="button" class="btn secondary klein" data-plan-tegen="${tegen.id}" data-plan-eigen="${eigenId}">Plan deze wedstrijd</button></div>`;
+                    ${open
+                        ? `<button type="button" class="btn secondary klein" data-plan-tegen="${tegen.id}" data-plan-eigen="${eigenId}">Plan deze wedstrijd</button>`
+                        : '<span class="muted">plannen kan na de inschrijfdeadline</span>'}</div>`;
             }
             const stand = w.score_status === "confirmed"
                 ? `definitief ${w.home_score}–${w.away_score}`
