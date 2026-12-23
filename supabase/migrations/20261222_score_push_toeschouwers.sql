@@ -1097,3 +1097,24 @@ create policy player_contacts_captain_select on public.player_contacts
         and kapitein.user_id = auth.uid()
     )
   );
+
+-- Alles terug openzetten voor de echte inschrijvingen na een test.
+create or replace function public.admin_lol_cup_reset_registration()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_lol_cup_admin() then
+    raise exception 'Alleen de beheerder kan dit terug openzetten.';
+  end if;
+  update public.lol_cup_settings
+  set registration_deadline = null,
+      registration_closed = false,
+      planning_open = false,
+      updated_at = now()
+  where id = 1;
+end;
+$$;
+grant execute on function public.admin_lol_cup_reset_registration() to authenticated;
