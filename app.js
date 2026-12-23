@@ -1563,18 +1563,92 @@ async function laadKapiteinTaken() {
             : mijnKapiteinTeams.has(uitgedaagde);
     });
     if (!taken.length) {
-        blok.innerHTML = '<p class="muted">Geen openstaande taken. Scores ingeven en bevestigen doe je in de wedstrijdkalender bij de wedstrijd zelf.</p>';
+        blok.innerHTML = '<p class="muted">Geen openstaande taken.</p>';
         return;
     }
-    blok.innerHTML = "<ul class=\"mijn-taken\">" + taken.map(w => {
-        const uitdager = w.challenger_team_id || w.home_team_id;
-        const tekst = w.score_status === "submitted"
-            ? `Score ${w.home_score}–${w.away_score} bevestigen of betwisten`
-            : (w.score_status === "disputed" ? "Betwiste score opnieuw ingeven" : "Score ingeven");
-        return `<li>${escapeHtml(tekst)} <button type="button" class="btn secondary klein" data-ga-kalender="1">Naar de kalender</button></li>`;
-    }).join("") + "</ul>";
-    blok.querySelectorAll("[data-ga-kalender]").forEach(knop =>
-        knop.addEventListener("click", () => showView("kalender")));
+    const { ploegen } = await haalPloegenEnWedstrijden();
+    const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
+    blok.innerHTML = taken.map(w => {
+        const titel = `${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}`;
+        const datum = w.scheduled_at ? korteDatum(w.scheduled_at) : "";
+        if (w.score_status === "submitted") {
+            return `<div class="wedstrijd-kaart">
+                <div class="wedstrijd-kaart-kop"><span>${titel}</span>
+                <span class="status-chip open">Score ${w.home_score}–${w.away_score}</span></div>
+                <p class="muted">${datum} · De uitdagende kapitein gaf deze score in. Bevestig of betwist ze.</p>
+                <div class="wedstrijd-acties">
+                    <button type="button" class="btn primary klein" data-taak-bevestigen="${w.id}">Bevestigen</button>
+                    <button type="button" class="btn secondary klein" data-taak-betwisten="${w.id}">Betwisten</button>
+                </div>
+                <p class="wedstrijd-melding hidden" data-taak-melding aria-live="polite"></p>
+            </div>`;
+        }
+        return `<div class="wedstrijd-kaart">
+            <div class="wedstrijd-kaart-kop"><span>${titel}</span>
+            <span class="status-chip open">${w.score_status === "disputed" ? "Betwist, opnieuw ingeven" : "Score ingeven"}</span></div>
+            <p class="muted">${datum} · Winnaar haalt 13, verliezer hoogstens 12.</p>
+            <form class="plan-formulier" data-taak-score="${w.id}" novalidate>
+                <label>${escapeHtml(naam(w.home_team_id))}<input type="number" name="thuis" min="0" max="13" required></label>
+                <label>${escapeHtml(naam(w.away_team_id))}<input type="number" name="uit" min="0" max="13" required></label>
+                <button type="button" class="btn primary klein" data-taak-ingeeef>Score ingeven</button>
+            </form>
+            <p class="wedstrijd-melding hidden" data-taak-melding aria-live="polite"></p>
+        </div>`;
+    }).join("");
+
+    const verwerk = async (knop, actie) => {
+        const kaart = knop.closest(".wedstrijd-kaart");
+        const melding = kaart.querySelector("[data-taak-melding]");
+        knop.disabled = true;
+        try {
+            await actie();
+            await pokePushVerzender();
+            await laadKapiteinTaken();
+            await laadWedstrijdkalender();
+            await laadKlassement();
+            await laadOverzicht();
+            await laadMatrix();
+        } catch (fout) {
+            melding.textContent = "Mislukt: " + (fout.message || "probeer opnieuw.");
+            melding.classList.remove("hidden");
+            knop.disabled = false;
+        }
+    };
+
+    blok.querySelectorAll("[data-taak-bevestigen]").forEach(knop =>
+        knop.addEventListener("click", () => verwerk(knop, async () => {
+            const { error } = await supabaseClient.rpc("confirm_lol_cup_score",
+                { p_match_id: knop.dataset.taakBevestigen });
+            if (error) throw error;
+        })));
+    blok.querySelectorAll("[data-taak-betwisten]").forEach(knop =>
+        knop.addEventListener("click", () => {
+            if (!confirm("Deze score betwisten? De uitdagende kapitein moet ze opnieuw ingeven.")) return;
+            verwerk(knop, async () => {
+                const { error } = await supabaseClient.rpc("dispute_lol_cup_score",
+                    { p_match_id: knop.dataset.taakBetwisten, p_reason: null });
+                if (error) throw error;
+            });
+        }));
+    blok.querySelectorAll("[data-taak-ingeeef]").forEach(knop =>
+        knop.addEventListener("click", () => {
+            const formulier = knop.closest("[data-taak-score]");
+            const thuis = Number(formulier.querySelector("[name='thuis']").value);
+            const uit = Number(formulier.querySelector("[name='uit']").value);
+            const geldig = (thuis === 13 && uit >= 0 && uit <= 12)
+                || (uit === 13 && thuis >= 0 && thuis <= 12);
+            if (!geldig) {
+                alert("Ongeldige score: de winnaar haalt 13 punten, de verliezer hoogstens 12.");
+                return;
+            }
+            verwerk(knop, async () => {
+                const { error } = await supabaseClient.rpc("submit_lol_cup_score", {
+                    p_match_id: formulier.dataset.taakScore,
+                    p_home_score: thuis, p_away_score: uit
+                });
+                if (error) throw error;
+            });
+        }));
 }
 
 // ---------- Wedstrijdkaarten: score, inschrijven, reacties ----------
