@@ -1230,3 +1230,119 @@ end;
 $$;
 grant execute on function public.captain_plan_lol_cup_match(uuid, uuid, timestamptz, uuid)
   to authenticated;
+
+
+-- Heen- en terugwedstrijden als beheerderinstelling (1 of 2 rondes).
+alter table public.lol_cup_settings
+  add column if not exists rounds int not null default 1;
+
+create or replace function public.admin_lol_cup_set_rounds(p_rounds int)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_lol_cup_admin() then
+    raise exception 'Alleen de beheerder kan het aantal rondes instellen.';
+  end if;
+  if p_rounds not in (1, 2) then
+    raise exception 'Kies 1 ronde (enkel) of 2 rondes (heen en terug).';
+  end if;
+  update public.lol_cup_settings
+  set rounds = p_rounds, updated_at = now()
+  where id = 1;
+end;
+$$;
+grant execute on function public.admin_lol_cup_set_rounds(int) to authenticated;
+
+-- Kapitein van een van beide ploegen plant; thuisploeg = uitdagende ploeg.
+-- Per paar maximaal het ingestelde aantal rondes, nooit tweemaal
+-- dezelfde thuisploeg.
+create or replace function public.captain_plan_lol_cup_match(
+  p_challenger_team_id uuid,
+  p_opponent_team_id uuid,
+  p_scheduled_at timestamptz,
+  p_venue_id uuid
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_competition uuid;
+  v_court uuid;
+  v_match uuid;
+  v_rounds int;
+begin
+  if not (public.is_captain_of(p_challenger_team_id)
+          or public.is_captain_of(p_opponent_team_id)) then
+    raise exception 'Alleen een kapitein van een van beide ploegen kan deze wedstrijd plannen.';
+  end if;
+  if p_challenger_team_id = p_opponent_team_id then
+    raise exception 'Een ploeg kan niet tegen zichzelf spelen.';
+  end if;
+  if p_scheduled_at is null or p_scheduled_at <= now() then
+    raise exception 'Kies een datum en uur in de toekomst.';
+  end if;
+  if exists (
+    select 1 from public.teams
+    where id in (p_challenger_team_id, p_opponent_team_id)
+      and coalesce(status, 'approved') <> 'approved'
+  ) then
+    raise exception 'Beide ploegen moeten goedgekeurd zijn voor er gespeeld wordt.';
+  end if;
+
+  select coalesce(rounds, 1) into v_rounds
+  from public.lol_cup_settings where id = 1;
+
+  if exists (
+    select 1 from public.matches
+    where home_team_id = p_challenger_team_id
+      and away_team_id = p_opponent_team_id
+  ) then
+    raise exception 'Deze wedstrijd is al gepland. Wijzigen kan via de kalender.';
+  end if;
+  if (select count(*) from public.matches
+      where (home_team_id = p_challenger_team_id and away_team_id = p_opponent_team_id)
+         or (home_team_id = p_opponent_team_id and away_team_id = p_challenger_team_id)
+     ) >= coalesce(v_rounds, 1) then
+    raise exception 'Alle wedstrijden tussen deze ploegen zijn al gepland.';
+  end if;
+
+  select competition_id into v_competition
+  from public.teams where id = p_challenger_team_id;
+
+  select c.id into v_court
+  from public.courts c
+  where c.venue_id = p_venue_id
+    and c.is_active = true
+    and not exists (
+      select 1 from public.matches m
+      where m.court_id = c.id
+        and m.scheduled_at is not null
+        and m.scheduled_at < p_scheduled_at + interval '90 minutes'
+        and m.scheduled_at + interval '90 minutes' > p_scheduled_at
+    )
+  order by c.name
+  limit 1;
+
+  if v_court is null then
+    raise exception 'Geen speelpleinen beschikbaar op deze locatie en dit tijdstip. Kies een ander uur of een andere locatie.';
+  end if;
+
+  insert into public.matches (
+    competition_id, home_team_id, away_team_id, challenger_team_id,
+    scheduled_at, court_id, score_status
+  ) values (
+    v_competition, p_challenger_team_id, p_opponent_team_id,
+    p_challenger_team_id, p_scheduled_at, v_court, 'planned'
+  )
+  returning id into v_match;
+
+  return v_match;
+end;
+$$;
+grant execute on function public.captain_plan_lol_cup_match(uuid, uuid, timestamptz, uuid)
+  to authenticated;
