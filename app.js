@@ -1888,9 +1888,17 @@ document.getElementById("kalender-lijst")?.addEventListener("click", async (even
                 .update({ is_deleted: true })
                 .eq("id", knop.dataset.reactie);
             if (error) throw error;
-            await laadWedstrijdTellers();
             const detail = document.querySelector(`[data-detail="${id}"]`);
-            if (detail) { detail.classList.add("hidden"); await toonWedstrijdDetail(id); }
+            if (detail) {
+                detail.classList.remove("hidden");
+                const lijst = detail.querySelector(".reacties");
+                if (lijst) {
+                    lijst.querySelector(".muted")?.remove();
+                    lijst.insertAdjacentHTML("beforeend",
+                        `<div class="reactie"><strong>${escapeHtml(mijnWeergavenaam())}</strong><p>${escapeHtml(tekst)}</p></div>`);
+                }
+                reactieForm.querySelector("[name='tekst']").value = "";
+            }
         }
     } catch (fout) {
         console.error("Actie mislukt:", fout);
