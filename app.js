@@ -1747,6 +1747,11 @@ async function toonWedstrijdDetail(id) {
 
 // Eén klik- en submit-afhandeling voor alle wedstrijdkaarten
 document.getElementById("kalender-lijst")?.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-reactie-knop]")) {
+        const formulier = event.target.closest("[data-reactie-form]");
+        if (formulier) formulier.requestSubmit();
+        return;
+    }
     const knop = event.target.closest("[data-actie]");
     if (!knop) return;
     const actie = knop.dataset.actie;
