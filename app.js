@@ -1251,7 +1251,7 @@ async function laadMijnStatus() {
         el.classList.toggle("hidden", !mijnKapiteinTeams.size));
     document.querySelectorAll(".alleen-deelnemer").forEach(el =>
         el.classList.toggle("hidden", !mijnDeelnemerTeams.size));
-    if (mijnDeelnemerTeams.size) await laadMijnPloeg();
+    if (mijnDeelnemerTeams.size) { await laadMijnPloeg(); await laadBeschikbaarheid(); }
     if (mijnKapiteinTeams.size) await laadMogelijkeWedstrijden();
 
     await laadKapiteinTaken();
@@ -2927,3 +2927,88 @@ async function laadLocaties2() {
     }).join("");
 }
 laadLocaties2();
+
+
+// ---------- Beschikbaarheidskalender per ploeg ----------
+
+let beschikbaarheidData = new Map(); // teamId -> Map(day -> [{player_id,status}])
+let mijnSpelerIds = new Map(); // teamId -> playerId
+
+async function laadBeschikbaarheid() {
+    const inhoud = document.getElementById("beschikbaarheid-inhoud");
+    if (!inhoud || !mijnDeelnemerTeams.size || !mijnGebruiker) return;
+    const teamIds = [...mijnDeelnemerTeams];
+    const vandaag = new Date(); vandaag.setHours(0,0,0,0);
+    const einde = new Date(vandaag); einde.setDate(einde.getDate() + 28);
+    const iso = d => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+
+    const { data: mijnRijen } = await supabaseClient.from("players")
+        .select("id, team_id").eq("user_id", mijnGebruiker.id).in("team_id", teamIds);
+    mijnSpelerIds = new Map((mijnRijen || []).map(r => [r.team_id, r.id]));
+
+    const { data: ploegen } = await supabaseClient.from("teams")
+        .select("id, name").in("id", teamIds);
+    const { data: rijen, error } = await supabaseClient.from("player_availability")
+        .select("player_id, team_id, day, status")
+        .in("team_id", teamIds).gte("day", iso(vandaag)).lt("day", iso(einde));
+    if (error) {
+        inhoud.innerHTML = '<p class="muted">De kalender is nog niet geactiveerd. De beheerder moet eerst de laatste SQL uitvoeren in Supabase.</p>';
+        return;
+    }
+    beschikbaarheidData = new Map(teamIds.map(id => [id, new Map()]));
+    (rijen || []).forEach(r => {
+        const perDag = beschikbaarheidData.get(r.team_id);
+        if (!perDag.has(r.day)) perDag.set(r.day, []);
+        perDag.get(r.day).push(r);
+    });
+
+    const weekdagen = ["zo","ma","di","wo","do","vr","za"];
+    inhoud.innerHTML = (ploegen || []).map(ploeg => {
+        const perDag = beschikbaarheidData.get(ploeg.id) || new Map();
+        const mijnId = mijnSpelerIds.get(ploeg.id);
+        let cellen = "";
+        const beste = [];
+        for (let i = 0; i < 28; i++) {
+            const dag = new Date(vandaag); dag.setDate(dag.getDate() + i);
+            const sleutel = iso(dag);
+            const entries = perDag.get(sleutel) || [];
+            const kan = entries.filter(e => e.status === "kan").length;
+            const misschien = entries.filter(e => e.status === "misschien").length;
+            const eigen = entries.find(e => e.player_id === mijnId)?.status || "";
+            if (kan >= 3) beste.push(dag);
+            cellen += `<button type="button" class="beschik-dag ${eigen.replace("_","-")} ${kan >= 3 ? "genoeg" : ""}"
+                data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}" data-beschik-status="${eigen}"
+                title="${weekdagen[dag.getDay()]} ${dag.getDate()}/${dag.getMonth()+1}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}">
+                <span class="beschik-weekdag">${weekdagen[dag.getDay()]}</span>
+                <span class="beschik-datum">${dag.getDate()}/${dag.getMonth()+1}</span>
+                <span class="beschik-aantal">${kan ? kan + " ✓" : ""}${misschien ? " " + misschien + " ?" : ""}</span>
+            </button>`;
+        }
+        const besteTekst = beste.length
+            ? `<p class="muted">Dagen met minstens 3 spelers: <strong>${beste.slice(0,6).map(d =>
+                d.toLocaleDateString("nl-BE", { weekday: "short", day: "numeric", month: "short" })).join(", ")}</strong></p>`
+            : '<p class="muted">Nog geen dag waarop 3 spelers kunnen. Laat je ploeggenoten hun dagen aanduiden.</p>';
+        return `<p><strong>${escapeHtml(ploeg.name)}</strong></p>
+            <div class="beschik-raster">${cellen}</div>${besteTekst}`;
+    }).join("");
+}
+
+document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", async (event) => {
+    const knop = event.target.closest("[data-beschik-dag]");
+    if (!knop) return;
+    const volgorde = ["", "kan", "misschien", "kan_niet"];
+    const huidig = knop.dataset.beschikStatus || "";
+    const nieuw = volgorde[(volgorde.indexOf(huidig) + 1) % volgorde.length];
+    knop.disabled = true;
+    const { error } = await supabaseClient.rpc("set_lol_cup_availability", {
+        p_team_id: knop.dataset.beschikTeam,
+        p_day: knop.dataset.beschikDag,
+        p_status: nieuw || null
+    });
+    if (error) {
+        alert("Opslaan mislukt: " + (error.message || "probeer opnieuw."));
+        knop.disabled = false;
+        return;
+    }
+    await laadBeschikbaarheid();
+});
