@@ -1358,3 +1358,67 @@ alter table public.matches
     or (home_score = 13 and away_score between 0 and 12)
     or (away_score = 13 and home_score between 0 and 12)
   );
+
+-- Beschikbaarheidskalender per ploeg (25 december 2026):
+-- deelnemers geven per dag aan of ze kunnen, zodat de kapitein
+-- makkelijker een wedstrijddatum kiest.
+create table if not exists public.player_availability (
+    player_id uuid not null references public.players(id) on delete cascade,
+    team_id uuid not null references public.teams(id) on delete cascade,
+    day date not null,
+    status text not null check (status in ('kan', 'kan_niet', 'misschien')),
+    updated_at timestamptz not null default now(),
+    primary key (player_id, day)
+);
+
+alter table public.player_availability enable row level security;
+
+drop policy if exists "beschikbaarheid lezen eigen ploeg" on public.player_availability;
+create policy "beschikbaarheid lezen eigen ploeg"
+    on public.player_availability for select to authenticated
+    using (
+        public.is_lol_cup_admin()
+        or exists (
+            select 1 from public.players p
+            where p.team_id = player_availability.team_id
+              and p.user_id = auth.uid()
+        )
+    );
+
+create or replace function public.set_lol_cup_availability(
+    p_team_id uuid,
+    p_day date,
+    p_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_player_id uuid;
+begin
+    select id into v_player_id
+    from public.players
+    where team_id = p_team_id and user_id = auth.uid()
+    limit 1;
+    if v_player_id is null then
+        raise exception 'Je bent geen deelnemer van deze ploeg.';
+    end if;
+    if p_status is null then
+        delete from public.player_availability
+        where player_id = v_player_id and day = p_day;
+    else
+        if p_status not in ('kan', 'kan_niet', 'misschien') then
+            raise exception 'Ongeldige status.';
+        end if;
+        insert into public.player_availability (player_id, team_id, day, status, updated_at)
+        values (v_player_id, p_team_id, p_day, p_status, now())
+        on conflict (player_id, day)
+        do update set status = excluded.status, updated_at = now();
+    end if;
+end;
+$$;
+
+revoke all on function public.set_lol_cup_availability(uuid, date, text) from public;
+grant execute on function public.set_lol_cup_availability(uuid, date, text) to authenticated;
