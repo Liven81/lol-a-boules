@@ -1355,8 +1355,7 @@ alter table public.matches
 alter table public.matches
   add constraint result_fields_consistent check (
     (home_score is null and away_score is null)
-    or (home_score = 13 and away_score between 0 and 12)
-    or (away_score = 13 and home_score between 0 and 12)
+    or (home_score between 0 and 13 and away_score between 0 and 13)
   );
 
 -- Beschikbaarheidskalender per ploeg (25 december 2026):
