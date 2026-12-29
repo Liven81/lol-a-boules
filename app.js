@@ -265,7 +265,7 @@ try {
         .select(`
             id, competition_id, home_team_id, away_team_id,
             scheduled_at, court_id, public_welcome, public_note,
-            challenger_team_id, score_status, home_score, away_score
+            challenger_team_id, score_status, home_score, away_score, set_scores
         `)
         .eq("competition_id", competitie.id)
         .not("scheduled_at", "is", null)
@@ -1548,7 +1548,7 @@ async function laadKapiteinTaken() {
     const teamIds = [...mijnKapiteinTeams];
     const { data: wedstrijden, error } = await supabaseClient
         .from("matches")
-        .select("id, home_team_id, away_team_id, challenger_team_id, scheduled_at, score_status, home_score, away_score")
+        .select("id, home_team_id, away_team_id, challenger_team_id, scheduled_at, score_status, home_score, away_score, set_scores")
         .or(`home_team_id.in.(${teamIds.join(",")}),away_team_id.in.(${teamIds.join(",")})`)
         .in("score_status", ["planned", "submitted", "disputed"])
         .order("scheduled_at", { ascending: true });
@@ -1587,10 +1587,9 @@ async function laadKapiteinTaken() {
         return `<div class="wedstrijd-kaart">
             <div class="wedstrijd-kaart-kop"><span>${titel}</span>
             <span class="status-chip open">${w.score_status === "disputed" ? "Betwist, opnieuw ingeven" : "Score ingeven"}</span></div>
-            <p class="muted">${datum} · Winnaar haalt 13, verliezer hoogstens 12.</p>
+            <p class="muted">${datum} · Best-of-3: wie eerst 2 sets wint, elke set tot 13.</p>
             <form class="plan-formulier" data-taak-score="${w.id}" novalidate>
-                <label>${escapeHtml(naam(w.home_team_id))}<input type="number" name="thuis" min="0" max="13" required></label>
-                <label>${escapeHtml(naam(w.away_team_id))}<input type="number" name="uit" min="0" max="13" required></label>
+                ${setVeldenHtml(naam(w.home_team_id), naam(w.away_team_id))}
                 <button type="button" class="btn primary klein" data-taak-ingeeef>Score ingeven</button>
             </form>
             <p class="wedstrijd-melding hidden" data-taak-melding aria-live="polite"></p>
@@ -1634,18 +1633,15 @@ async function laadKapiteinTaken() {
     blok.querySelectorAll("[data-taak-ingeeef]").forEach(knop =>
         knop.addEventListener("click", () => {
             const formulier = knop.closest("[data-taak-score]");
-            const thuis = Number(formulier.querySelector("[name='thuis']").value);
-            const uit = Number(formulier.querySelector("[name='uit']").value);
-            const geldig = (thuis === 13 && uit >= 0 && uit <= 12)
-                || (uit === 13 && thuis >= 0 && thuis <= 12);
-            if (!geldig) {
-                alert("Ongeldige score: de winnaar haalt 13 punten, de verliezer hoogstens 12.");
+            const sets = leesSets(formulier);
+            if (!sets) {
+                alert("Ongeldige score: best-of-3, elke set winnaar 13 en verliezer hoogstens 12, winnaar wint 2 sets.");
                 return;
             }
             verwerk(knop, async () => {
-                const { error } = await supabaseClient.rpc("submit_lol_cup_score", {
+                const { error } = await supabaseClient.rpc("submit_lol_cup_sets", {
                     p_match_id: formulier.dataset.taakScore,
-                    p_home_score: thuis, p_away_score: uit
+                    p_sets: sets
                 });
                 if (error) throw error;
             });
@@ -1718,7 +1714,8 @@ async function laadWedstrijdTellers() {
 
 function scoreTekst(w) {
     return (w.home_score === null || w.home_score === undefined)
-        ? "" : `${w.home_score}–${w.away_score}`;
+        ? "" : `${w.home_score}–${w.away_score}${Array.isArray(w.set_scores) && w.set_scores.length
+            ? " (" + w.set_scores.map(([t,u]) => `${t}-${u}`).join(", ") + ")" : ""}`;
 }
 
 function tekenScoreBlok(id) {
@@ -1766,13 +1763,35 @@ function tekenScoreBlok(id) {
     blok.innerHTML = html;
 }
 
+function setVeldenHtml(thuisNaam, uitNaam) {
+    return [1,2,3].map(n => `
+        <label>Set ${n} ${escapeHtml(thuisNaam)} <input type="number" name="set${n}thuis" min="0" max="13"></label>
+        <span>–</span>
+        <label><input type="number" name="set${n}uit" min="0" max="13"> ${escapeHtml(uitNaam)}</label>`).join("");
+}
+
+function leesSets(formulier) {
+    const sets = [];
+    for (let n = 1; n <= 3; n++) {
+        const t = formulier.querySelector(`[name='set${n}thuis']`).value;
+        const u = formulier.querySelector(`[name='set${n}uit']`).value;
+        if (t === "" && u === "") continue;
+        sets.push([Number(t), Number(u)]);
+    }
+    const geldigeSet = ([t,u]) => (t === 13 && u >= 0 && u <= 12) || (u === 13 && t >= 0 && t <= 12);
+    if (sets.length < 2 || sets.length > 3 || !sets.every(geldigeSet)) return null;
+    const thuisSets = sets.filter(([t]) => t === 13).length;
+    const uitSets = sets.length - thuisSets;
+    if (Math.max(thuisSets, uitSets) !== 2) return null;
+    if (sets.length === 3 && Math.min(thuisSets, uitSets) !== 1) return null;
+    return sets;
+}
+
 function scoreFormulier(id, item) {
     return `<form class="score-formulier" data-score-form="${id}">
-        <label>${escapeHtml(item.thuisNaam)} <input type="number" name="thuis" min="0" max="13" required></label>
-        <span>–</span>
-        <label><input type="number" name="uit" min="0" max="13" required> ${escapeHtml(item.uitNaam)}</label>
+        ${setVeldenHtml(item.thuisNaam, item.uitNaam)}
         <button type="submit" class="btn primary klein">Score ingeven</button>
-        <span class="muted">Winnaar haalt 13.</span>
+        <span class="muted">Best-of-3: wie eerst 2 sets wint. Elke set tot 13, derde set alleen bij 1-1.</span>
     </form>`;
 }
 
@@ -1783,7 +1802,7 @@ function tekenAlleScoreBlokken() {
 async function verversWedstrijd(id) {
     const { data } = await supabaseClient
         .from("matches")
-        .select("id, home_team_id, away_team_id, challenger_team_id, scheduled_at, court_id, score_status, home_score, away_score")
+        .select("id, home_team_id, away_team_id, challenger_team_id, scheduled_at, court_id, score_status, home_score, away_score, set_scores")
         .eq("id", id)
         .maybeSingle();
     if (data && wedstrijdInfo.has(id)) {
@@ -1935,15 +1954,13 @@ document.getElementById("kalender-lijst")?.addEventListener("submit", async (eve
     try {
         if (scoreForm) {
             const id = scoreForm.dataset.scoreForm;
-            const thuis = Number(scoreForm.thuis.value);
-            const uit = Number(scoreForm.uit.value);
-            const geldig = (thuis === 13 && uit >= 0 && uit <= 12) || (uit === 13 && thuis >= 0 && thuis <= 12);
-            if (!geldig) {
-                alert("Ongeldige score: de winnaar haalt 13 punten, de verliezer hoogstens 12.");
+            const sets = leesSets(scoreForm);
+            if (!sets) {
+                alert("Ongeldige score: best-of-3, elke set winnaar 13 en verliezer hoogstens 12, winnaar wint 2 sets.");
                 return;
             }
-            const { error } = await supabaseClient.rpc("submit_lol_cup_score", {
-                p_match_id: id, p_home_score: thuis, p_away_score: uit
+            const { error } = await supabaseClient.rpc("submit_lol_cup_sets", {
+                p_match_id: id, p_sets: sets
             });
             if (error) throw error;
             await verversWedstrijd(id);
@@ -2591,7 +2608,7 @@ async function haalPloegenEnWedstrijden() {
             .eq("competition_id", competitie.id)
             .eq("status", "approved").order("name"),
         supabaseClient.from("matches")
-            .select("id, home_team_id, away_team_id, scheduled_at, court_id, score_status, home_score, away_score")
+            .select("id, home_team_id, away_team_id, scheduled_at, court_id, score_status, home_score, away_score, set_scores")
             .eq("competition_id", competitie.id)
     ]);
     return { ploegen: ploegen || [], wedstrijden: wedstrijden || [] };
