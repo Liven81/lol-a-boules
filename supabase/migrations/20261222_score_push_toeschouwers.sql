@@ -1578,3 +1578,47 @@ alter table public.matches add constraint matches_score_value_check check (
     (home_score is null or home_score between 0 and 13)
     and (away_score is null or away_score between 0 and 13)
 );
+
+-- Vaste bezetting van pleinen door andere verenigingen (29 dec 2026):
+-- bv. Rusthuis Molenkouter elke maandagnamiddag tot 18u bezet.
+create table if not exists public.venue_blocks (
+  id uuid primary key default gen_random_uuid(),
+  venue_id uuid not null references public.venues(id) on delete cascade,
+  weekday int not null check (weekday between 1 and 7),
+  start_time time not null,
+  end_time time not null,
+  note text,
+  created_at timestamptz not null default now()
+);
+alter table public.venue_blocks enable row level security;
+drop policy if exists venue_blocks_select_public on public.venue_blocks;
+create policy venue_blocks_select_public on public.venue_blocks
+  for select using (true);
+grant select on public.venue_blocks to anon, authenticated;
+
+create or replace function public.admin_lol_cup_add_venue_block(
+  p_venue_id uuid, p_weekday int, p_start time, p_end time, p_note text
+) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_lol_cup_admin() then raise exception 'Alleen de beheerder kan bezetting ingeven.'; end if;
+  insert into public.venue_blocks (venue_id, weekday, start_time, end_time, note)
+  values (p_venue_id, p_weekday, p_start, p_end, nullif(trim(p_note), ''));
+end; $$;
+revoke all on function public.admin_lol_cup_add_venue_block(uuid,int,time,time,text) from public;
+grant execute on function public.admin_lol_cup_add_venue_block(uuid,int,time,time,text) to authenticated;
+
+create or replace function public.admin_lol_cup_delete_venue_block(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_lol_cup_admin() then raise exception 'Alleen de beheerder kan bezetting verwijderen.'; end if;
+  delete from public.venue_blocks where id = p_id;
+end; $$;
+revoke all on function public.admin_lol_cup_delete_venue_block(uuid) from public;
+grant execute on function public.admin_lol_cup_delete_venue_block(uuid) to authenticated;
+
+insert into public.venue_blocks (venue_id, weekday, start_time, end_time, note)
+select id, 1, '12:00', '18:00', 'Bezet door andere vereniging'
+from public.venues where name = 'Rusthuis Molenkouter'
+and not exists (select 1 from public.venue_blocks b
+  join public.venues v on v.id = b.venue_id
+  where v.name = 'Rusthuis Molenkouter' and b.weekday = 1);
