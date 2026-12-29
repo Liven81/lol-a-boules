@@ -1879,3 +1879,13 @@ form.score-formulier:has(.set-invoer) { display: block; }
 .header-knoppen { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .account-kaart-venster { max-height: 88vh; overflow-y: auto; }
 .account-kaart-venster .mijn-kaart { border: 0; box-shadow: none; padding: 4px; }
+
+.hamburger { display: none; }
+@media (max-width: 700px) {
+  .hamburger { display: block; width: 100%; padding: 12px 16px; margin-bottom: 10px;
+    border: 1px solid var(--line, #ddd); border-radius: 15px; background: white;
+    font: inherit; font-weight: 700; text-align: left; cursor: pointer; min-height: 48px; }
+  #hoofdnav { display: none; flex-direction: column; flex-wrap: nowrap; overflow: visible; }
+  #hoofdnav.nav-open { display: flex; }
+  #hoofdnav button { width: 100%; text-align: left; min-height: 48px; }
+}
