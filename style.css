@@ -1855,3 +1855,5 @@ ul.overzicht-lijst { list-style: none; padding-left: 0; }
 .beschik-maandnaam { text-transform: capitalize; font-size: 1.05rem; }
 .beschik-weekkop { text-align: center; font-size: .72rem; text-transform: uppercase; opacity: .65; padding: 2px 0; }
 .beschik-dag.verleden { opacity: .35; cursor: default; }
+
+.app-versie { text-align: center; font-size: .8rem; padding: 8px 0 24px; }
