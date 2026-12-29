@@ -1857,3 +1857,12 @@ ul.overzicht-lijst { list-style: none; padding-left: 0; }
 .beschik-dag.verleden { opacity: .35; cursor: default; }
 
 .app-versie { text-align: center; font-size: .8rem; padding: 8px 0 24px; }
+
+.set-invoer { display: grid; gap: 8px; grid-column: 1 / -1; max-width: 460px; }
+.set-rij { display: grid; grid-template-columns: 52px 1fr 16px 1fr; gap: 8px; align-items: center; }
+.set-kop { font-weight: 700; font-size: .9rem; }
+.set-kop span:nth-child(2), .set-kop span:nth-child(4) { text-align: center; overflow-wrap: anywhere; }
+.set-label { font-weight: 600; }
+.set-streep { text-align: center; }
+.set-rij input { width: 100%; padding: 9px 10px; border: 1px solid var(--line, #ddd);
+  border-radius: 10px; font: inherit; text-align: center; min-width: 0; }
