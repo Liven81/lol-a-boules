@@ -2911,7 +2911,8 @@ const LOCATIE_STIJL = {
     "KSA": ["⛺", "linear-gradient(135deg,#7c2d12,#f97316)"],
     "Nederkouter": ["🌳", "linear-gradient(135deg,#164e63,#06b6d4)"],
     "Promenade": ["🚶", "linear-gradient(135deg,#581c87,#a855f7)"],
-    "Scheldebrugstraat": ["🌉", "linear-gradient(135deg,#1e3a8a,#3b82f6)"]
+    "Scheldebrugstraat": ["🌉", "linear-gradient(135deg,#1e3a8a,#3b82f6)"],
+    "Rusthuis Molenkouter": ["🌻", "linear-gradient(135deg,#713f12,#eab308)"]
 };
 
 async function laadLocaties2() {
