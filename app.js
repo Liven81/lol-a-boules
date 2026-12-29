@@ -2043,6 +2043,17 @@ const startView = window.location.hash.replace("#", "");
 if (startView && Object.hasOwn(views, startView)) {
     showView(startView);
 }
+document.getElementById("hamburger")?.addEventListener("click", () => {
+    const nav = document.getElementById("hoofdnav");
+    const open = nav.classList.toggle("nav-open");
+    document.getElementById("hamburger").setAttribute("aria-expanded", open);
+});
+document.querySelectorAll("#hoofdnav [data-view]").forEach(knop =>
+    knop.addEventListener("click", () => {
+        document.getElementById("hoofdnav").classList.remove("nav-open");
+        document.getElementById("hamburger")?.setAttribute("aria-expanded", "false");
+    }));
+
 window.addEventListener("hashchange", () => {
     const view = window.location.hash.replace("#", "");
     if (view && Object.hasOwn(views, view)) showView(view);
