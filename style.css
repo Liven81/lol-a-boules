@@ -1850,3 +1850,8 @@ ul.overzicht-lijst { list-style: none; padding-left: 0; }
 .datum-chip.half { background: #fff3cd; border-color: #d9a400; }
 .datum-chip.rood { background: #fbe3e3; border-color: #d9534f; }
 .datum-chip.gekozen { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; }
+
+.beschik-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
+.beschik-maandnaam { text-transform: capitalize; font-size: 1.05rem; }
+.beschik-weekkop { text-align: center; font-size: .72rem; text-transform: uppercase; opacity: .65; padding: 2px 0; }
+.beschik-dag.verleden { opacity: .35; cursor: default; }
