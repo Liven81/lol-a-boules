@@ -1560,3 +1560,21 @@ alter table public.matches add constraint matches_score_value_check check (
     (home_score is null or home_score between 0 and 13)
     and (away_score is null or away_score between 0 and 13)
 );
+
+-- Alle oude score-constraints op matches weg (valid_score enz.):
+-- de set-functie valideert zelf, home/away zijn gewonnen sets.
+do $$
+declare c record;
+begin
+  for c in
+    select conname from pg_constraint
+    where conrelid = 'public.matches'::regclass and contype = 'c'
+      and conname like '%score%'
+  loop
+    execute format('alter table public.matches drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.matches add constraint matches_score_value_check check (
+    (home_score is null or home_score between 0 and 13)
+    and (away_score is null or away_score between 0 and 13)
+);
