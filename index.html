@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LOL CUP">
-<link rel="stylesheet" href="style.css?v=60">
+<link rel="stylesheet" href="style.css?v=61">
   
 </head>
   
@@ -69,7 +69,8 @@
   </section>
 
       <!-- NAVIGATIE -->
-<nav aria-label="Hoofdnavigatie">
+<button type="button" id="hamburger" class="hamburger" aria-label="Menu openen" aria-expanded="false">☰ Menu</button>
+<nav aria-label="Hoofdnavigatie" id="hoofdnav">
   <button class="active" data-view="overview" type="button">Overzicht</button>
   <button data-view="standings" type="button">Klassement</button>
   <button data-view="kalender" type="button">Wedstrijden</button>
@@ -699,7 +700,7 @@
       <span>LOL CUP 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">LOL CUP appversie v60</p>
+    <p class="muted app-versie">LOL CUP appversie v61</p>
 
   </div>
 
@@ -770,7 +771,7 @@
 
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=60"></script>
+  <script src="app.js?v=61"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
