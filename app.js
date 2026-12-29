@@ -2357,6 +2357,7 @@ document.getElementById("uitdaag-form")?.addEventListener("submit", async (event
     if (!eigen || !tegen || !datum || !uur || !locatie) { toon("Vul alles in om de wedstrijd te plannen."); return; }
     const start = new Date(`${datum}T${uur}`);
     if (Number.isNaN(start.getTime()) || start <= new Date()) { toon("Kies een datum en uur in de toekomst."); return; }
+    if (!(await bezettingWaarschuwing(locatie, start))) return;
     knop.disabled = true;
     knop.textContent = "Plannen...";
     try {
@@ -2601,7 +2602,70 @@ async function laadInschrijfStatus() {
     }
 }
 
+const WEEKDAGEN = ["", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"];
+
+async function haalBezetting() {
+    const { data } = await supabaseClient.from("venue_blocks")
+        .select("id, venue_id, weekday, start_time, end_time, note");
+    return data || [];
+}
+
+async function bezettingWaarschuwing(venueId, start) {
+    const blokken = await haalBezetting();
+    const dag = ((start.getDay() + 6) % 7) + 1;
+    const minuten = start.getHours() * 60 + start.getMinutes();
+    const treffer = blokken.find(b => b.venue_id === venueId && b.weekday === dag
+        && minuten < Number(b.end_time.slice(0,2)) * 60 + Number(b.end_time.slice(3,5))
+        && minuten + 90 > Number(b.start_time.slice(0,2)) * 60 + Number(b.start_time.slice(3,5)));
+    if (!treffer) return true;
+    return confirm(`Let op: dit plein is op ${WEEKDAGEN[dag]} van ${treffer.start_time.slice(0,5)} tot ${treffer.end_time.slice(0,5)} bezet${treffer.note ? " (" + treffer.note + ")" : ""}. Toch plannen?`);
+}
+
+async function laadBezettingBeheer() {
+    const blok = document.getElementById("bezetting-beheer-blok");
+    if (!blok) return;
+    blok.classList.toggle("hidden", !beheerderIngelogd);
+    if (!beheerderIngelogd) return;
+    const [{ data: locaties }, blokken] = await Promise.all([
+        supabaseClient.from("venues").select("id, name").eq("is_active", true).order("name"),
+        haalBezetting()
+    ]);
+    const keuze = document.getElementById("bezetting-locatie");
+    if (keuze && locaties) keuze.innerHTML = locaties.map(l =>
+        `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join("");
+    const naam = id => locaties?.find(l => l.id === id)?.name || "Locatie";
+    const lijst = document.getElementById("bezetting-lijst");
+    lijst.innerHTML = blokken.length ? `<ul class="overzicht-lijst">${blokken
+        .sort((x,y) => x.weekday - y.weekday)
+        .map(b => `<li><strong>${escapeHtml(naam(b.venue_id))}</strong> · ${WEEKDAGEN[b.weekday]} ${b.start_time.slice(0,5)}–${b.end_time.slice(0,5)}${b.note ? " · " + escapeHtml(b.note) : ""}
+            <button type="button" class="btn secondary klein" data-bezetting-weg="${b.id}">Verwijderen</button></li>`).join("")}</ul>`
+        : '<p class="muted">Nog geen vaste bezetting ingegeven.</p>';
+    lijst.querySelectorAll("[data-bezetting-weg]").forEach(knop =>
+        knop.addEventListener("click", async () => {
+            const { error } = await supabaseClient.rpc("admin_lol_cup_delete_venue_block",
+                { p_id: knop.dataset.bezettingWeg });
+            if (error) alert("Verwijderen mislukt: " + error.message);
+            await laadBezettingBeheer(); laadLocaties2();
+        }));
+}
+
+document.getElementById("bezetting-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const melding = document.getElementById("bezetting-melding");
+    const { error } = await supabaseClient.rpc("admin_lol_cup_add_venue_block", {
+        p_venue_id: document.getElementById("bezetting-locatie").value,
+        p_weekday: Number(document.getElementById("bezetting-dag").value),
+        p_start: document.getElementById("bezetting-van").value,
+        p_end: document.getElementById("bezetting-tot").value,
+        p_note: document.getElementById("bezetting-nota").value
+    });
+    melding.textContent = error ? "Toevoegen mislukt: " + error.message : "Bezetting toegevoegd.";
+    melding.classList.remove("hidden");
+    if (!error) { event.target.reset(); await laadBezettingBeheer(); laadLocaties2(); }
+});
+
 async function laadInschrijfBeheer() {
+    laadBezettingBeheer();
     const status = document.getElementById("inschrijf-beheer-status");
     if (!status) return;
     const inst = await haalInstellingen();
@@ -2828,6 +2892,7 @@ async function laadMogelijkeWedstrijden() {
                 toonMelding("Kies een datum en uur in de toekomst.");
                 return;
             }
+            if (!(await bezettingWaarschuwing(locatie, start))) return;
             knop.disabled = true;
             knop.textContent = "Bezig met plannen...";
             try {
@@ -3008,6 +3073,7 @@ async function laadLocaties2() {
     }
     const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
     const pleinLocatie = new Map((pleinen || []).map(p => [p.id, p.venue_id]));
+    const bezetting = await haalBezetting();
 
     houder.innerHTML = locaties.map(locatie => {
         const [icoon, achtergrond] = LOCATIE_STIJL[locatie.name] || ["🎯", "linear-gradient(135deg,#374151,#6b7280)"];
@@ -3030,6 +3096,8 @@ async function laadLocaties2() {
                 <a class="loc2-route" href="${route}" target="_blank" rel="noopener">Route →</a>
             </div>
             <div class="loc2-body">
+                ${bezetting.filter(b => b.venue_id === locatie.id).map(b =>
+                    `<p class="muted">⛔ ${WEEKDAGEN[b.weekday]} ${b.start_time.slice(0,5)}–${b.end_time.slice(0,5)} bezet${b.note ? " · " + escapeHtml(b.note) : ""}</p>`).join("")}
                 ${hier.length
                     ? `<p class="loc2-label">Komende wedstrijden hier</p>
                        <ul class="overzicht-lijst">${hier.map(w =>
