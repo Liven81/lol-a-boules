@@ -1875,3 +1875,7 @@ form.score-formulier:has(.set-invoer) { display: block; }
   align-items: center; margin-bottom: 8px; }
 .set-kop { margin-bottom: 4px; }
 .set-rij input { width: 96px; box-sizing: border-box; }
+
+.header-knoppen { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.account-kaart-venster { max-height: 88vh; overflow-y: auto; }
+.account-kaart-venster .mijn-kaart { border: 0; box-shadow: none; padding: 4px; }
