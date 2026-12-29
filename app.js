@@ -2043,6 +2043,10 @@ const startView = window.location.hash.replace("#", "");
 if (startView && Object.hasOwn(views, startView)) {
     showView(startView);
 }
+window.addEventListener("hashchange", () => {
+    const view = window.location.hash.replace("#", "");
+    if (view && Object.hasOwn(views, view)) showView(view);
+});
 
 laadMijnStatus();
 
