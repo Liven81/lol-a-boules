@@ -2642,6 +2642,31 @@ async function laadMogelijkeWedstrijden() {
     const morgen = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE");
 
     const rondes = await aantalRondes();
+    // Beschikbaarheid-aantallen per ploeg (alleen aantallen, geen namen)
+    const beschikbaarPerPloeg = new Map();
+    await Promise.all(ploegen.map(async p => {
+        const { data } = await supabaseClient.rpc("lol_cup_availability_counts", { p_team_id: p.id });
+        beschikbaarPerPloeg.set(p.id, new Map((data || []).map(r => [r.day, r])));
+    }));
+    const datumSuggesties = (thuisId, uitId) => {
+        const thuisMap = beschikbaarPerPloeg.get(thuisId) || new Map();
+        const uitMap = beschikbaarPerPloeg.get(uitId) || new Map();
+        const dagen = [...new Set([...thuisMap.keys(), ...uitMap.keys()])].sort();
+        if (!dagen.length) return '<p class="muted">Nog geen beschikbaarheid aangeduid. Elke datum blijft kiesbaar, ook met een reserve van buiten de ploeg.</p>';
+        const chips = dagen.slice(0, 14).map(dag => {
+            const t = thuisMap.get(dag) || { kan: 0, misschien: 0 };
+            const u = uitMap.get(dag) || { kan: 0, misschien: 0 };
+            const klasse = (t.kan >= 3 && u.kan >= 3) ? "goed"
+                : (t.kan >= 3 || u.kan >= 3) ? "half" : "rood";
+            const label = new Date(dag + "T12:00:00").toLocaleDateString("nl-BE",
+                { weekday: "short", day: "numeric", month: "short" });
+            const reserve = klasse === "rood" ? " · reserve nodig" : "";
+            return `<button type="button" class="datum-chip ${klasse}" data-datum-chip="${dag}"
+                title="${label}: thuis ${t.kan} kunnen, uit ${u.kan} kunnen${reserve}">${label} · ${t.kan}–${u.kan}${reserve}</button>`;
+        }).join("");
+        return `<p class="muted">Datums uit de beschikbaarheidskalenders (thuis–uit spelers die kunnen). Groen = beide ploegen compleet, rood mag ook, dan speelt er een reserve mee:</p>
+            <div class="datum-chips">${chips}</div>`;
+    };
     houder.innerHTML = [...mijnKapiteinTeams].map(eigenId => {
         const tegenstanders = ploegen.filter(p => p.id !== eigenId);
         const kop = `<div class="kapitein-ploegkop"><strong>${escapeHtml(naam(eigenId))}</strong>
@@ -2680,6 +2705,7 @@ async function laadMogelijkeWedstrijden() {
             return `<div class="wedstrijd-kaart">
                 <div class="wedstrijd-kaart-kop"><span>${titel}</span>
                 <span class="status-chip open">Te plannen</span></div>
+                ${datumSuggesties(thuis, uit)}
                 <form class="plan-formulier" data-plan-form novalidate data-eigen="${thuis}" data-tegen="${uit}">
                     <label>Datum<input type="date" name="datum" value="${morgen}" required></label>
                     <label>Uur<select name="uur">${uurOpties.join("")}</select></label>
@@ -2693,6 +2719,16 @@ async function laadMogelijkeWedstrijden() {
         return kop + kaarten;
     }).join("");
 
+    houder.querySelectorAll("[data-datum-chip]").forEach(chip =>
+        chip.addEventListener("click", () => {
+            const formulier = chip.closest(".wedstrijd-kaart")?.querySelector("[data-plan-form]");
+            const veld = formulier?.querySelector("[name='datum']");
+            if (veld) {
+                veld.value = chip.dataset.datumChip;
+                chip.closest(".datum-chips")?.querySelectorAll(".datum-chip")
+                    .forEach(c => c.classList.toggle("gekozen", c === chip));
+            }
+        }));
     houder.querySelectorAll("[data-plan-form]").forEach(formulier => {
         const plan = async () => {
             const melding = formulier.parentElement.querySelector("[data-plan-melding]");
