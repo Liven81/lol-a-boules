@@ -1889,3 +1889,11 @@ form.score-formulier:has(.set-invoer) { display: block; }
   #hoofdnav.nav-open { display: flex; }
   #hoofdnav button { width: 100%; text-align: left; min-height: 48px; }
 }
+
+@media (max-width: 700px) {
+  .hamburger { display: inline-flex; align-items: center; justify-content: center;
+    width: 48px; height: 48px; padding: 0; margin: 0; font-size: 1.4rem;
+    border-radius: 12px; text-align: center; }
+  header { flex-wrap: nowrap; }
+  .brand-sub { display: none; }
+}
