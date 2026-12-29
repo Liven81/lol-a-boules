@@ -2968,16 +2968,19 @@ laadLocaties2();
 
 // ---------- Beschikbaarheidskalender per ploeg ----------
 
-let beschikbaarheidData = new Map(); // teamId -> Map(day -> [{player_id,status}])
-let mijnSpelerIds = new Map(); // teamId -> playerId
+let beschikbaarheidData = new Map();
+let mijnSpelerIds = new Map();
+let beschikMaandOffset = 0;
 
 async function laadBeschikbaarheid() {
     const inhoud = document.getElementById("beschikbaarheid-inhoud");
     if (!inhoud || !mijnDeelnemerTeams.size || !mijnGebruiker) return;
     const teamIds = [...mijnDeelnemerTeams];
     const vandaag = new Date(); vandaag.setHours(0,0,0,0);
-    const einde = new Date(vandaag); einde.setDate(einde.getDate() + 28);
-    const iso = d => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+    const maandStart = new Date(vandaag.getFullYear(), vandaag.getMonth() + beschikMaandOffset, 1);
+    const maandEinde = new Date(maandStart.getFullYear(), maandStart.getMonth() + 1, 1);
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    const maandNaam = maandStart.toLocaleDateString("nl-BE", { month: "long", year: "numeric" });
 
     const { data: mijnRijen } = await supabaseClient.from("players")
         .select("id, team_id").eq("user_id", mijnGebruiker.id).in("team_id", teamIds);
@@ -2987,7 +2990,7 @@ async function laadBeschikbaarheid() {
         .select("id, name").in("id", teamIds);
     const { data: rijen, error } = await supabaseClient.from("player_availability")
         .select("player_id, team_id, day, status")
-        .in("team_id", teamIds).gte("day", iso(vandaag)).lt("day", iso(einde));
+        .in("team_id", teamIds).gte("day", iso(maandStart)).lt("day", iso(maandEinde));
     if (error) {
         inhoud.innerHTML = '<p class="muted">De kalender is nog niet geactiveerd. De beheerder moet eerst de laatste SQL uitvoeren in Supabase.</p>';
         return;
@@ -2999,38 +3002,54 @@ async function laadBeschikbaarheid() {
         perDag.get(r.day).push(r);
     });
 
-    const weekdagen = ["zo","ma","di","wo","do","vr","za"];
-    inhoud.innerHTML = (ploegen || []).map(ploeg => {
+    const nav = `<div class="beschik-nav">
+        <button type="button" class="btn secondary klein" data-beschik-maand="-1" ${beschikMaandOffset <= 0 ? "disabled" : ""}>‹ Vorige</button>
+        <strong class="beschik-maandnaam">${maandNaam}</strong>
+        <button type="button" class="btn secondary klein" data-beschik-maand="1" ${beschikMaandOffset >= 11 ? "disabled" : ""}>Volgende ›</button>
+    </div>`;
+    const weekkop = ["ma","di","wo","do","vr","za","zo"]
+        .map(d => `<span class="beschik-weekkop">${d}</span>`).join("");
+
+    inhoud.innerHTML = nav + (ploegen || []).map(ploeg => {
         const perDag = beschikbaarheidData.get(ploeg.id) || new Map();
         const mijnId = mijnSpelerIds.get(ploeg.id);
-        let cellen = "";
+        const eersteWeekdag = (maandStart.getDay() + 6) % 7;
+        const dagenInMaand = new Date(maandStart.getFullYear(), maandStart.getMonth() + 1, 0).getDate();
+        let cellen = '<span></span>'.repeat(eersteWeekdag);
         const beste = [];
-        for (let i = 0; i < 28; i++) {
-            const dag = new Date(vandaag); dag.setDate(dag.getDate() + i);
+        for (let d = 1; d <= dagenInMaand; d++) {
+            const dag = new Date(maandStart.getFullYear(), maandStart.getMonth(), d);
             const sleutel = iso(dag);
             const entries = perDag.get(sleutel) || [];
             const kan = entries.filter(e => e.status === "kan").length;
             const misschien = entries.filter(e => e.status === "misschien").length;
             const eigen = entries.find(e => e.player_id === mijnId)?.status || "";
-            if (kan >= 3) beste.push(dag);
-            cellen += `<button type="button" class="beschik-dag ${eigen.replace("_","-")} ${kan >= 3 ? "genoeg" : ""}"
-                data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}" data-beschik-status="${eigen}"
-                title="${weekdagen[dag.getDay()]} ${dag.getDate()}/${dag.getMonth()+1}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}">
-                <span class="beschik-weekdag">${weekdagen[dag.getDay()]}</span>
-                <span class="beschik-datum">${dag.getDate()}/${dag.getMonth()+1}</span>
+            const verleden = dag < vandaag;
+            if (kan >= 3 && !verleden) beste.push(dag);
+            cellen += `<button type="button" class="beschik-dag ${eigen.replace("_","-")} ${kan >= 3 ? "genoeg" : ""} ${verleden ? "verleden" : ""}"
+                data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}" data-beschik-status="${eigen}" ${verleden ? "disabled" : ""}
+                title="${d} ${maandNaam}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}">
+                <span class="beschik-datum">${d}</span>
                 <span class="beschik-aantal">${kan ? kan + " ✓" : ""}${misschien ? " " + misschien + " ?" : ""}</span>
             </button>`;
         }
         const besteTekst = beste.length
-            ? `<p class="muted">Dagen met minstens 3 spelers: <strong>${beste.slice(0,6).map(d =>
+            ? `<p class="muted">In ${maandNaam} minstens 3 spelers op: <strong>${beste.slice(0,8).map(d =>
                 d.toLocaleDateString("nl-BE", { weekday: "short", day: "numeric", month: "short" })).join(", ")}</strong></p>`
-            : '<p class="muted">Nog geen dag waarop 3 spelers kunnen. Laat je ploeggenoten hun dagen aanduiden.</p>';
+            : `<p class="muted">Nog geen dag in ${maandNaam} waarop 3 spelers kunnen.</p>`;
         return `<p><strong>${escapeHtml(ploeg.name)}</strong></p>
-            <div class="beschik-raster">${cellen}</div>${besteTekst}`;
+            <div class="beschik-raster">${weekkop}${cellen}</div>${besteTekst}`;
     }).join("");
 }
 
 document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", async (event) => {
+    const maandKnop = event.target.closest("[data-beschik-maand]");
+    if (maandKnop) {
+        beschikMaandOffset = Math.min(11, Math.max(0,
+            beschikMaandOffset + Number(maandKnop.dataset.beschikMaand)));
+        await laadBeschikbaarheid();
+        return;
+    }
     const knop = event.target.closest("[data-beschik-dag]");
     if (!knop) return;
     const volgorde = ["", "kan", "misschien", "kan_niet"];
