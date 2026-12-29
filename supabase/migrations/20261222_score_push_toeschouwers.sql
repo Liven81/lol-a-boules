@@ -1422,3 +1422,33 @@ $$;
 
 revoke all on function public.set_lol_cup_availability(uuid, date, text) from public;
 grant execute on function public.set_lol_cup_availability(uuid, date, text) to authenticated;
+
+-- Beschikbaarheid-aantallen van een ploeg voor kapiteins (29 december 2026):
+-- alleen aantallen, geen namen, zodat kapiteins datums kunnen vergelijken.
+create or replace function public.lol_cup_availability_counts(p_team_id uuid)
+returns table (day date, kan bigint, misschien bigint, kan_niet bigint)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+    if not (public.is_lol_cup_admin() or exists (
+        select 1 from public.players p
+        where p.user_id = auth.uid() and p.is_captain
+    )) then
+        raise exception 'Alleen kapiteins kunnen beschikbaarheid vergelijken.';
+    end if;
+    return query
+    select a.day,
+           count(*) filter (where a.status = 'kan'),
+           count(*) filter (where a.status = 'misschien'),
+           count(*) filter (where a.status = 'kan_niet')
+    from public.player_availability a
+    where a.team_id = p_team_id and a.day >= current_date
+    group by a.day
+    order by a.day;
+end;
+$$;
+
+revoke all on function public.lol_cup_availability_counts(uuid) from public;
+grant execute on function public.lol_cup_availability_counts(uuid) to authenticated;
