@@ -1764,10 +1764,16 @@ function tekenScoreBlok(id) {
 }
 
 function setVeldenHtml(thuisNaam, uitNaam) {
-    return [1,2,3].map(n => `
-        <label>Set ${n} ${escapeHtml(thuisNaam)} <input type="number" name="set${n}thuis" min="0" max="13"></label>
-        <span>–</span>
-        <label><input type="number" name="set${n}uit" min="0" max="13"> ${escapeHtml(uitNaam)}</label>`).join("");
+    return `<div class="set-invoer">
+        <div class="set-rij set-kop"><span></span><span>${escapeHtml(thuisNaam)}</span><span></span><span>${escapeHtml(uitNaam)}</span></div>
+        ${[1,2,3].map(n => `
+        <div class="set-rij">
+            <span class="set-label">Set ${n}</span>
+            <input type="number" name="set${n}thuis" min="0" max="13" inputmode="numeric" aria-label="Set ${n} ${escapeHtml(thuisNaam)}">
+            <span class="set-streep">–</span>
+            <input type="number" name="set${n}uit" min="0" max="13" inputmode="numeric" aria-label="Set ${n} ${escapeHtml(uitNaam)}">
+        </div>`).join("")}
+    </div>`;
 }
 
 function leesSets(formulier) {
