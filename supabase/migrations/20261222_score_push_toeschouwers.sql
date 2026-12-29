@@ -1552,3 +1552,11 @@ create policy comments_insert_own on public.match_comments
         and char_length(trim(display_name)) between 2 and 60)
   );
 grant insert on public.match_comments to anon, authenticated;
+
+-- Oude score-constraint weg: home_score/away_score zijn nu gewonnen
+-- sets (2-0 of 2-1), geen punten meer.
+alter table public.matches drop constraint if exists matches_score_value_check;
+alter table public.matches add constraint matches_score_value_check check (
+    (home_score is null or home_score between 0 and 13)
+    and (away_score is null or away_score between 0 and 13)
+);
