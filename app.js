@@ -2664,8 +2664,69 @@ document.getElementById("bezetting-form")?.addEventListener("submit", async (eve
     if (!error) { event.target.reset(); await laadBezettingBeheer(); laadLocaties2(); }
 });
 
+async function laadBeheerWedstrijden() {
+    const houder = document.getElementById("wedstrijd-lijst");
+    if (!houder || !beheerderIngelogd) return;
+    const [{ ploegen, wedstrijden }, { data: locaties }] = await Promise.all([
+        haalPloegenEnWedstrijden(),
+        supabaseClient.from("venues").select("id, name").eq("is_active", true).order("name")
+    ]);
+    const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
+    const gesorteerd = [...wedstrijden].sort((x,y) =>
+        new Date(x.scheduled_at || 0) - new Date(y.scheduled_at || 0));
+    houder.innerHTML = gesorteerd.length ? gesorteerd.map(w => {
+        const start = w.scheduled_at ? new Date(w.scheduled_at) : null;
+        const datum = start ? start.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" }) : "";
+        const uur = start ? start.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Brussels" }) : "";
+        const status = { planned: "Gepland", submitted: "Score ingegeven", confirmed: "Definitief", disputed: "Betwist" }[w.score_status] || w.score_status;
+        return `<div class="wedstrijd-kaart">
+            <div class="wedstrijd-kaart-kop"><span>${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}</span>
+            <span class="status-chip">${status}${w.home_score !== null && w.home_score !== undefined ? " " + w.home_score + "–" + w.away_score : ""}</span></div>
+            <p class="muted">${start ? korteDatum(w.scheduled_at) : "Geen datum"}</p>
+            ${w.score_status === "planned" ? `
+            <form class="plan-formulier" data-beheer-wijzig="${w.id}">
+                <label>Datum<input type="date" name="datum" value="${datum}" required></label>
+                <label>Startuur<input type="time" name="uur" value="${uur}" required></label>
+                <label>Locatie<select name="locatie" required>
+                    ${(locaties || []).map(l => `<option value="${l.id}">${escapeHtml(l.name)}</option>`).join("")}
+                </select></label>
+                <button type="submit" class="btn primary klein">Wijziging bewaren</button>
+                <button type="button" class="btn secondary klein" data-beheer-verwijder="${w.id}">Verwijderen</button>
+            </form>` : '<p class="muted">Alleen geplande wedstrijden zonder score kunnen gewijzigd worden.</p>'}
+        </div>`;
+    }).join("") : '<p class="muted">Nog geen wedstrijden gepland.</p>';
+    houder.querySelectorAll("[data-beheer-wijzig]").forEach(formulier =>
+        formulier.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const gegevens = new FormData(formulier);
+            const wanneer = new Date(`${gegevens.get("datum")}T${gegevens.get("uur")}:00`);
+            if (!(await bezettingWaarschuwing(gegevens.get("locatie"), wanneer))) return;
+            const { error } = await supabaseClient.rpc("update_lol_cup_match", {
+                p_match_id: formulier.dataset.beheerWijzig,
+                p_scheduled_at: wanneer.toISOString(),
+                p_venue_id: gegevens.get("locatie")
+            });
+            if (error) { alert("Wijzigen mislukt: " + error.message); return; }
+            await pokePushVerzender();
+            await laadWedstrijdkalender();
+            await laadBeheerWedstrijden();
+            alert("Wedstrijd gewijzigd. Kapiteins en toeschouwers krijgen een melding.");
+        }));
+    houder.querySelectorAll("[data-beheer-verwijder]").forEach(knop =>
+        knop.addEventListener("click", async () => {
+            if (!confirm("Deze wedstrijd definitief verwijderen?")) return;
+            const { error } = await supabaseClient.rpc("delete_lol_cup_match",
+                { p_match_id: knop.dataset.beheerVerwijder });
+            if (error) { alert("Verwijderen mislukt: " + error.message); return; }
+            await pokePushVerzender();
+            await laadWedstrijdkalender();
+            await laadBeheerWedstrijden();
+        }));
+}
+
 async function laadInschrijfBeheer() {
     laadBezettingBeheer();
+    laadBeheerWedstrijden();
     const status = document.getElementById("inschrijf-beheer-status");
     if (!status) return;
     const inst = await haalInstellingen();
