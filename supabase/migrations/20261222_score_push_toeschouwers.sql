@@ -1452,3 +1452,18 @@ $$;
 
 revoke all on function public.lol_cup_availability_counts(uuid) from public;
 grant execute on function public.lol_cup_availability_counts(uuid) to authenticated;
+
+-- Nieuwe locatie: Rusthuis Molenkouter, 2 pleinen (29 december 2026)
+insert into public.venues (name, is_active)
+select 'Rusthuis Molenkouter', true
+where not exists (select 1 from public.venues where name = 'Rusthuis Molenkouter');
+
+insert into public.courts (venue_id, name, is_active)
+select v.id, 'Plein ' || n, true
+from public.venues v
+cross join generate_series(1, 2) as n
+where v.name = 'Rusthuis Molenkouter'
+  and not exists (
+    select 1 from public.courts c
+    where c.venue_id = v.id and c.name = 'Plein ' || n
+  );
