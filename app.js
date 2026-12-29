@@ -1724,7 +1724,11 @@ async function laadWedstrijdTellers() {
                            <input type="text" name="tekst" maxlength="500" placeholder="Geef commentaar op deze wedstrijd…" required>
                            <button type="button" class="btn secondary klein" data-reactie-knop>Plaats reactie</button>
                        </form>`
-                    : `<p class="muted">Log in via <button type="button" class="tekstknop" data-actie="login">Mijn LOL CUP</button> om commentaar te geven.</p>`}`;
+                    : `<form class="reactie-formulier" data-reactie-form="${id}">
+                           <input type="text" name="naam" maxlength="60" placeholder="Je naam" required>
+                           <input type="text" name="tekst" maxlength="500" placeholder="Reactie als gast, bv. plein bezet die dag…" required>
+                           <button type="button" class="btn secondary klein" data-reactie-knop>Plaats reactie</button>
+                       </form>`}`;
         }
         const tellers = document.querySelector(`[data-tellers="${id}"]`);
         if (tellers) {
@@ -1883,7 +1887,11 @@ async function toonWedstrijdDetail(id) {
                    <input type="text" name="tekst" maxlength="500" placeholder="Geef commentaar op deze wedstrijd…" required>
                    <button type="button" class="btn secondary klein" data-reactie-knop>Plaats reactie</button>
                </form>`
-            : `<p class="muted">Log in via <button type="button" class="tekstknop" data-actie="login">Mijn LOL CUP</button> om commentaar te geven.</p>`}
+            : `<form class="reactie-formulier" data-reactie-form="${id}">
+                   <input type="text" name="naam" maxlength="60" placeholder="Je naam" required>
+                   <input type="text" name="tekst" maxlength="500" placeholder="Reactie als gast, bv. plein bezet die dag…" required>
+                   <button type="button" class="btn secondary klein" data-reactie-knop>Plaats reactie</button>
+               </form>`}
     `;
 }
 
@@ -2002,10 +2010,14 @@ document.getElementById("kalender-lijst")?.addEventListener("submit", async (eve
             const id = reactieForm.dataset.reactieForm;
             const tekst = reactieForm.querySelector("[name='tekst']").value.trim();
             if (!tekst) { alert("Typ eerst een reactie."); return; }
-            if (!mijnGebruiker) { alert("Log eerst in om een reactie te plaatsen."); return; }
+            const gastNaam = reactieForm.querySelector("[name='naam']")?.value.trim();
+            if (!mijnGebruiker && (!gastNaam || gastNaam.length < 2)) {
+                alert("Vul je naam in om als gast te reageren."); return;
+            }
             const { error } = await supabaseClient.from("match_comments").insert({
-                match_id: id, user_id: mijnGebruiker.id,
-                display_name: mijnWeergavenaam(), body: tekst
+                match_id: id, user_id: mijnGebruiker?.id || null,
+                display_name: mijnGebruiker ? mijnWeergavenaam() : gastNaam + " (gast)",
+                body: tekst
             });
             if (error) throw error;
             await laadWedstrijdTellers();
