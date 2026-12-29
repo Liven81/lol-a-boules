@@ -1467,3 +1467,76 @@ where v.name = 'Rusthuis Molenkouter'
     select 1 from public.courts c
     where c.venue_id = v.id and c.name = 'Plein ' || n
   );
+
+-- Best-of-3 (beslist 29 december 2026): wie eerst 2 sets wint, wint de
+-- wedstrijd. Elke set tot 13. home_score/away_score = gewonnen sets,
+-- set_scores bewaart de setstanden, bv. [[13,8],[9,13],[13,11]].
+alter table public.matches add column if not exists set_scores jsonb;
+
+alter table public.matches drop constraint if exists result_fields_consistent;
+alter table public.matches add constraint result_fields_consistent check (
+    (home_score is null and away_score is null)
+    or (home_score = 2 and away_score in (0, 1))
+    or (away_score = 2 and home_score in (0, 1))
+    or (home_score = 13 and away_score between 0 and 12)
+    or (away_score = 13 and home_score between 0 and 12)
+);
+
+create or replace function public.submit_lol_cup_sets(
+  p_match_id uuid, p_sets jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_match public.matches%rowtype;
+  v_challenger uuid;
+  v_set jsonb;
+  v_thuis int := 0;
+  v_uit int := 0;
+  v_aantal int;
+begin
+  select * into v_match from public.matches where id = p_match_id;
+  if not found then raise exception 'Wedstrijd niet gevonden.'; end if;
+  v_challenger := coalesce(v_match.challenger_team_id, v_match.home_team_id);
+  if not public.is_captain_of(v_challenger) then
+    raise exception 'Alleen de kapitein van de uitdagende ploeg kan de score ingeven.';
+  end if;
+  if v_match.score_status not in ('planned', 'disputed') then
+    raise exception 'Deze score kan nu niet (opnieuw) ingegeven worden.';
+  end if;
+  v_aantal := jsonb_array_length(coalesce(p_sets, '[]'::jsonb));
+  if v_aantal not in (2, 3) then
+    raise exception 'Best-of-3: geef 2 of 3 sets in.';
+  end if;
+  for v_set in select * from jsonb_array_elements(p_sets) loop
+    if not ((v_set->>0)::int = 13 and (v_set->>1)::int between 0 and 12)
+        and not ((v_set->>1)::int = 13 and (v_set->>0)::int between 0 and 12) then
+      raise exception 'Ongeldige set: de winnaar haalt 13, de verliezer hoogstens 12.';
+    end if;
+    if (v_set->>0)::int = 13 then v_thuis := v_thuis + 1; else v_uit := v_uit + 1; end if;
+  end loop;
+  if greatest(v_thuis, v_uit) <> 2 then
+    raise exception 'Best-of-3: de winnaar moet 2 sets winnen.';
+  end if;
+  if v_aantal = 3 and least(v_thuis, v_uit) <> 1 then
+    raise exception 'Bij 2-0 wordt geen derde set gespeeld.';
+  end if;
+  update public.matches set
+    home_score = v_thuis,
+    away_score = v_uit,
+    set_scores = p_sets,
+    score_status = 'submitted',
+    score_submitted_by = auth.uid(),
+    score_submitted_at = now(),
+    score_confirmed_by = null,
+    score_confirmed_at = null,
+    dispute_reason = null
+  where id = p_match_id;
+end;
+$$;
+
+revoke all on function public.submit_lol_cup_sets(uuid, jsonb) from public;
+grant execute on function public.submit_lol_cup_sets(uuid, jsonb) to authenticated;
