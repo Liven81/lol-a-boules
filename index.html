@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LOL CUP">
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=55">
   
 </head>
   
@@ -42,9 +42,12 @@
         </div>
       </a>
 
-      <button class="admin" id="adminButton" type="button">
-        Beheerder ↗
-      </button>
+      <div class="header-knoppen">
+        <button class="admin" id="accountButton" type="button">Inloggen</button>
+        <button class="admin" id="adminButton" type="button">
+          Beheerder ↗
+        </button>
+      </div>
     </header>
 
     <main>
@@ -355,6 +358,12 @@
   </div>
 
   <div class="mijn-grid">
+    <div class="mijn-kaart" id="mijn-inlogprompt">
+      <h3>Log in om verder te gaan</h3>
+      <p class="muted">Wedstrijden, klassement en locaties kan iedereen bekijken. Voor je ploeg, beschikbaarheid, scores en meldingen log je in met je account.</p>
+      <button type="button" class="btn primary" data-open-account>Inloggen of account maken</button>
+    </div>
+
     <div class="mijn-kaart">
       <h3>Hoe het werkt</h3>
       <ol class="mijn-stappen">
@@ -363,10 +372,10 @@
         <li><strong>Bevestigen:</strong> de kapitein van de uitgedaagde ploeg krijgt een melding en bevestigt of betwist de score.</li>
         <li><strong>Definitief:</strong> na bevestiging telt de score mee en krijgt iedereen met meldingen aan een push met de uitslag.</li>
       </ol>
-      <p class="muted">Lezen kan iedereen. Inschrijven, commentaar geven, scores ingeven en meldingen ontvangen vraagt een account — dat maak je hieronder in één minuut met je e-mailadres en een wachtwoord.</p>
+      <p class="muted">Lezen kan iedereen. Inschrijven, commentaar geven, scores ingeven en meldingen ontvangen vraagt een account — dat maak je via de inlogknop bovenaan in één minuut met je e-mailadres en een wachtwoord.</p>
     </div>
 
-    <div class="mijn-kaart">
+    <div class="mijn-kaart" id="account-kaart">
       <h3>Jouw account</h3>
       <div id="mijn-login-blok">
         <p class="muted">Log in met je e-mailadres en wachtwoord. Nog geen account? Maak er een aan. Kapiteins gebruiken hetzelfde e-mailadres dat bij de ploeginschrijving is opgegeven. Je wachtwoord wordt versleuteld (gehasht) bewaard door Supabase; de organisatie kan het niet zien.</p>
@@ -684,7 +693,7 @@
       <span>LOL CUP 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">LOL CUP appversie v54</p>
+    <p class="muted app-versie">LOL CUP appversie v55</p>
 
   </div>
 
@@ -746,9 +755,16 @@
     </div>
   </div>
 
+  <div id="account-venster" class="login-overlay hidden">
+    <div class="login-kaart account-kaart-venster">
+      <button type="button" id="account-sluiten" class="login-sluiten" aria-label="Sluiten">×</button>
+      <div id="account-venster-inhoud"></div>
+    </div>
+  </div>
+
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=54"></script>
+  <script src="app.js?v=55"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
