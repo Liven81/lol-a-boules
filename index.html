@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LOL CUP">
-<link rel="stylesheet" href="style.css?v=62">
+<link rel="stylesheet" href="style.css?v=63">
   
 </head>
   
@@ -253,6 +253,29 @@
           <button type="button" class="btn primary" id="planning-openen-knop">Inschrijvingen afsluiten en kapiteins melden</button>
           <button type="button" class="btn secondary" id="inschrijvingen-reset-knop">Alles terug openzetten (na test)</button>
           <p id="inschrijf-beheer-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
+        </div>
+
+        <div class="wedstrijd-formulier hidden" id="bezetting-beheer-blok">
+          <h3>Vaste bezetting van pleinen</h3>
+          <p class="muted">Momenten waarop een plein bezet is door een andere vereniging. Kapiteins krijgen een waarschuwing als ze dan willen plannen, en het staat bij de locatie.</p>
+          <div id="bezetting-lijst"><p class="muted">Laden...</p></div>
+          <form id="bezetting-form">
+            <div class="formulier-grid">
+              <div class="form-veld"><label for="bezetting-locatie">Locatie</label><select id="bezetting-locatie" required></select></div>
+              <div class="form-veld"><label for="bezetting-dag">Weekdag</label>
+                <select id="bezetting-dag">
+                  <option value="1">Maandag</option><option value="2">Dinsdag</option>
+                  <option value="3">Woensdag</option><option value="4">Donderdag</option>
+                  <option value="5">Vrijdag</option><option value="6">Zaterdag</option>
+                  <option value="7">Zondag</option>
+                </select></div>
+              <div class="form-veld"><label for="bezetting-van">Van</label><input type="time" id="bezetting-van" required></div>
+              <div class="form-veld"><label for="bezetting-tot">Tot</label><input type="time" id="bezetting-tot" required></div>
+              <div class="form-veld"><label for="bezetting-nota">Nota</label><input type="text" id="bezetting-nota" maxlength="120" placeholder="bv. bezet door andere vereniging"></div>
+            </div>
+            <button type="submit" class="btn secondary">Bezetting toevoegen</button>
+          </form>
+          <p id="bezetting-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
         </div>
 
         <div id="wachtende-ploegen-blok" class="hidden">
@@ -700,7 +723,7 @@
       <span>LOL CUP 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">LOL CUP appversie v62</p>
+    <p class="muted app-versie">LOL CUP appversie v63</p>
 
   </div>
 
@@ -771,7 +794,7 @@
 
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=62"></script>
+  <script src="app.js?v=63"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
