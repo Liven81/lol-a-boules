@@ -73,6 +73,23 @@ document.querySelectorAll("[data-view]").forEach(button => {
 const SUPABASE_URL = "https://uldmdrhrrniynbgecsby.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aHpSMc2mXDJRM-FBvJ1GDA_gMByWSNY";
 
+// Account hoort in de header, niet op één pagina: de accountkaart
+// verhuist naar een venster dat de headerknop opent.
+(function () {
+    const kaart = document.getElementById("account-kaart");
+    const inhoud = document.getElementById("account-venster-inhoud");
+    const venster = document.getElementById("account-venster");
+    if (kaart && inhoud) inhoud.appendChild(kaart);
+    const open = () => venster?.classList.remove("hidden");
+    const sluit = () => venster?.classList.add("hidden");
+    document.getElementById("accountButton")?.addEventListener("click", open);
+    document.querySelectorAll("[data-open-account]").forEach(k =>
+        k.addEventListener("click", open));
+    document.getElementById("account-sluiten")?.addEventListener("click", sluit);
+    venster?.addEventListener("click", e => { if (e.target === venster) sluit(); });
+    window.lolSluitAccountVenster = sluit;
+})();
+
 const supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
     SUPABASE_PUBLISHABLE_KEY
@@ -1244,6 +1261,15 @@ async function laadMijnStatus() {
             }
         }
     }
+
+    const accountKnop = document.getElementById("accountButton");
+    if (accountKnop) {
+        accountKnop.textContent = mijnGebruiker
+            ? "👤 " + (mijnProfiel?.display_name || mijnGebruiker.email || "Account")
+            : "Inloggen";
+    }
+    document.getElementById("mijn-inlogprompt")
+        ?.classList.toggle("hidden", !!mijnGebruiker);
 
     // Pagina's en kaarten per rol: kapiteins zien meer dan
     // deelnemers, deelnemers meer dan toeschouwers.
