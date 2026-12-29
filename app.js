@@ -1339,6 +1339,7 @@ document.getElementById("mijn-login-form")?.addEventListener("submit", async (ev
         return;
     }
     toonMijnMelding("Je bent ingelogd.");
+    window.lolSluitAccountVenster?.();
     await controleerBeheerder();
     await laadMijnStatus();
 });
