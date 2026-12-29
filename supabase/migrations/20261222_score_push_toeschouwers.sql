@@ -1540,3 +1540,15 @@ $$;
 
 revoke all on function public.submit_lol_cup_sets(uuid, jsonb) from public;
 grant execute on function public.submit_lol_cup_sets(uuid, jsonb) to authenticated;
+
+-- Gastreacties (29 december 2026): zonder account reageren mag, met
+-- verplichte naam. Bv. een buur die meldt dat het plein bezet is.
+alter table public.match_comments alter column user_id drop not null;
+drop policy if exists comments_insert_own on public.match_comments;
+create policy comments_insert_own on public.match_comments
+  for insert with check (
+    auth.uid() = user_id
+    or (user_id is null and display_name is not null
+        and char_length(trim(display_name)) between 2 and 60)
+  );
+grant insert on public.match_comments to anon, authenticated;
