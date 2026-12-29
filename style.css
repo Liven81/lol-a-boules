@@ -1842,3 +1842,11 @@ ul.overzicht-lijst { list-style: none; padding-left: 0; }
 .beschik-legenda.kan { background: #d9f2e2; }
 .beschik-legenda.misschien { background: #fff3cd; }
 .beschik-legenda.kan-niet { background: #fbe3e3; }
+
+.datum-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.datum-chip { border: 1px solid var(--border, #ddd); border-radius: 999px; padding: 6px 12px;
+  background: var(--surface, #fff); color: inherit; cursor: pointer; font: inherit; font-size: .85rem; min-height: 36px; }
+.datum-chip.goed { background: #d9f2e2; border-color: #2e9e5b; }
+.datum-chip.half { background: #fff3cd; border-color: #d9a400; }
+.datum-chip.rood { background: #fbe3e3; border-color: #d9534f; }
+.datum-chip.gekozen { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; }
