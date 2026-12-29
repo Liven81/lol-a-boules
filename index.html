@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LOL CUP">
-<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="style.css?v=54">
   
 </head>
   
@@ -441,15 +441,6 @@
       <p id="mijn-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
     </div>
 
-    <div class="mijn-kaart">
-      <h3>Meldingen op dit toestel</h3>
-      <p class="muted" id="meldingen-status">Meldingen staan uit op dit toestel.</p>
-      <label class="mijn-check"><input type="checkbox" id="pref-planned" checked> Nieuwe wedstrijden (gepland of verplaatst)</label>
-      <label class="mijn-check"><input type="checkbox" id="pref-final" checked> Definitieve scores</label>
-      <p class="muted">Ben je kapitein, dan krijg je altijd een melding als er een score op jouw bevestiging wacht, zodra meldingen op dit toestel aan staan.</p>
-      <button type="button" class="btn primary" id="meldingen-knop">Meldingen aanzetten</button>
-      <p class="muted">Op iPhone werken meldingen alleen als je de app via “Zet op beginscherm” hebt geïnstalleerd en ze vanuit die app aanzet.</p>
-    </div>
 
     <div class="mijn-kaart alleen-deelnemer hidden" id="mijn-ploeg-kaart">
       <h3>Mijn ploeg</h3>
@@ -473,6 +464,17 @@
       <h3>Mijn wedstrijden als kapitein</h3>
       <p class="muted">Elke tegenstander één keer. Kies bij een wedstrijd datum, uur en locatie en klik op Plannen — klaar.</p>
       <div id="mogelijke-wedstrijden"><p class="muted">Laden...</p></div>
+    </div>
+
+
+    <div class="mijn-kaart">
+      <h3>Meldingen op dit toestel</h3>
+      <p class="muted" id="meldingen-status">Meldingen staan uit op dit toestel.</p>
+      <label class="mijn-check"><input type="checkbox" id="pref-planned" checked> Nieuwe wedstrijden (gepland of verplaatst)</label>
+      <label class="mijn-check"><input type="checkbox" id="pref-final" checked> Definitieve scores</label>
+      <p class="muted">Ben je kapitein, dan krijg je altijd een melding als er een score op jouw bevestiging wacht, zodra meldingen op dit toestel aan staan.</p>
+      <button type="button" class="btn primary" id="meldingen-knop">Meldingen aanzetten</button>
+      <p class="muted">Op iPhone werken meldingen alleen als je de app via “Zet op beginscherm” hebt geïnstalleerd en ze vanuit die app aanzet.</p>
     </div>
 
   </div>
@@ -682,7 +684,7 @@
       <span>LOL CUP 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">LOL CUP appversie v53</p>
+    <p class="muted app-versie">LOL CUP appversie v54</p>
 
   </div>
 
@@ -746,7 +748,7 @@
 
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=53"></script>
+  <script src="app.js?v=54"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
