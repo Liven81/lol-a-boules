@@ -3367,19 +3367,47 @@ function tekenAlgemeneKalender(wedstrijden, teamsPerId, terreinenPerId, locaties
             return `<span class="algemeen-wedstrijd">🏆 ${uur} ${escapeHtml(locatie)}</span>`;
         }).join("");
         const titel = lijst.map(w => `${new Date(w.scheduled_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })} ${teamsPerId.get(w.home_team_id)?.name || "?"} – ${teamsPerId.get(w.away_team_id)?.name || "?"}`).join("\n");
-        cellen += `<span class="beschik-dag ${lijst.length ? "wedstrijd" : ""} ${dag < vandaag ? "verleden" : ""}" title="${escapeHtml(titel)}">
+        cellen += `<button type="button" class="beschik-dag algemeen-dag ${lijst.length ? "wedstrijd" : ""} ${dag < vandaag ? "verleden" : ""}"
+            data-algemeen-dag="${iso(dag)}" title="${escapeHtml(titel)}">
             <span class="beschik-datum">${d}</span>
             ${regels}
-        </span>`;
+        </button>`;
     }
     houder.innerHTML = `<div class="beschik-nav">
         <button type="button" class="btn secondary klein" data-algemeen-maand="-1" ${algemeneKalenderOffset <= 0 ? "disabled" : ""}>‹ Vorige</button>
         <strong class="beschik-maandnaam">${maandNaam}</strong>
         <button type="button" class="btn secondary klein" data-algemeen-maand="1" ${algemeneKalenderOffset >= 11 ? "disabled" : ""}>Volgende ›</button>
     </div>
-    <div class="beschik-raster">${["ma","di","wo","do","vr","za","zo"].map(d => `<span class="beschik-weekkop">${d}</span>`).join("")}${cellen}</div>`;
+    <div class="beschik-raster algemeen-raster">${["ma","di","wo","do","vr","za","zo"].map(d => `<span class="beschik-weekkop">${d}</span>`).join("")}${cellen}</div>
+    <div id="algemene-dag-detail"></div>`;
 }
 document.getElementById("algemene-kalender")?.addEventListener("click", (event) => {
+    const dagKnop = event.target.closest("[data-algemeen-dag]");
+    if (dagKnop && algemeneKalenderData) {
+        const { wedstrijden, teamsPerId, terreinenPerId, locatiesPerId } = algemeneKalenderData;
+        const sleutel = dagKnop.dataset.algemeenDag;
+        const lijst = wedstrijden.filter(w => {
+            const dt = new Date(w.scheduled_at);
+            return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,"0")}-${String(dt.getDate()).padStart(2,"0")}` === sleutel;
+        });
+        const detail = document.getElementById("algemene-dag-detail");
+        const datumTekst = new Date(sleutel + "T12:00:00").toLocaleDateString("nl-BE",
+            { weekday: "long", day: "numeric", month: "long" });
+        detail.innerHTML = lijst.length
+            ? `<p><strong>${datumTekst}</strong> — ${lijst.length} wedstrijd${lijst.length === 1 ? "" : "en"}</p>` +
+              lijst.map(w => {
+                  const uur = new Date(w.scheduled_at).toLocaleTimeString("nl-BE",
+                      { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" });
+                  const locatie = locatiesPerId?.get(terreinenPerId?.get(w.court_id)?.venue_id)?.name || "";
+                  const score = w.score_status === "confirmed"
+                      ? ` · ${w.home_score}–${w.away_score}` : "";
+                  return `<p class="algemeen-detail-regel">🏆 ${uur} · ${escapeHtml(teamsPerId.get(w.home_team_id)?.name || "?")} – ${escapeHtml(teamsPerId.get(w.away_team_id)?.name || "?")} · ${escapeHtml(locatie)}${score}</p>`;
+              }).join("")
+            : `<p class="muted">${datumTekst}: geen wedstrijden.</p>`;
+        document.querySelectorAll(".algemeen-dag").forEach(el =>
+            el.classList.toggle("gekozen", el === dagKnop));
+        return;
+    }
     const knop = event.target.closest("[data-algemeen-maand]");
     if (!knop || !algemeneKalenderData) return;
     algemeneKalenderOffset = Math.min(11, Math.max(0, algemeneKalenderOffset + Number(knop.dataset.algemeenMaand)));
