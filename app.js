@@ -2818,7 +2818,7 @@ async function haalPloegenEnWedstrijden() {
             .eq("competition_id", competitie.id)
             .eq("status", "approved").order("name"),
         supabaseClient.from("matches")
-            .select("id, home_team_id, away_team_id, scheduled_at, court_id, score_status, home_score, away_score, set_scores")
+            .select("id, home_team_id, away_team_id, scheduled_at, court_id, score_status, home_score, away_score, set_scores, plan_status, proposed_at, proposer_team_id, challenger_team_id")
             .eq("competition_id", competitie.id)
     ]);
     return { ploegen: ploegen || [], wedstrijden: wedstrijden || [] };
@@ -2922,10 +2922,19 @@ async function laadMogelijkeWedstrijden() {
                     <span class="status-chip klaar">Definitief ${w.home_score}–${w.away_score}</span></div></div>`;
             }
             if (w) {
-                return `<div class="wedstrijd-kaart gepland">
+                const voorgesteld = w.plan_status === "proposed" &&
+                    !(w.proposed_at && new Date(w.proposed_at) < new Date(Date.now() - 72 * 3600000));
+                const ikMoetBevestigen = voorgesteld && w.proposer_team_id !== eigenId;
+                return `<div class="wedstrijd-kaart ${voorgesteld ? "voorgesteld" : "gepland"}">
                     <div class="wedstrijd-kaart-kop"><span>${titel}</span>
-                    <span class="status-chip gepland">Gepland · ${w.scheduled_at ? korteDatum(w.scheduled_at) : ""}</span></div>
-                    <p><button type="button" class="btn secondary klein" data-ga-naar="kalender">Wijzigen in de kalender</button></p></div>`;
+                    <span class="status-chip ${voorgesteld ? "open" : "gepland"}">${voorgesteld
+                        ? (ikMoetBevestigen ? "Voorstel — bevestig of weiger" : "Voorgesteld · wacht op tegenploeg")
+                        : "Gepland"} · ${w.scheduled_at ? korteDatum(w.scheduled_at) : ""}</span></div>
+                    ${ikMoetBevestigen ? `<p class="wedstrijd-acties">
+                        <button type="button" class="btn primary klein" data-plan-bevestig="${w.id}">Bevestigen</button>
+                        <button type="button" class="btn secondary klein" data-plan-weiger="${w.id}">Weigeren</button></p>`
+                    : `<p><button type="button" class="btn secondary klein" data-ga-naar="kalender">Wijzigen in de kalender</button></p>`}
+                </div>`;
             }
             if (!open) {
                 return `<div class="wedstrijd-kaart">
@@ -2940,7 +2949,7 @@ async function laadMogelijkeWedstrijden() {
                     <label>Datum<input type="date" name="datum" value="${morgen}" required></label>
                     <label>Uur<select name="uur">${uurOpties.join("")}</select></label>
                     <label>Locatie<select name="locatie">${locatieOpties}</select></label>
-                    <button type="button" class="btn primary klein" data-plan-knop>Plannen</button>
+                    <button type="button" class="btn primary klein" data-plan-knop>Voorstellen</button>
                 </form>
                 <p class="wedstrijd-melding hidden" data-plan-melding aria-live="polite"></p>
             </div>`;
@@ -2949,6 +2958,20 @@ async function laadMogelijkeWedstrijden() {
         return kop + kaarten;
     }).join("");
 
+    houder.querySelectorAll("[data-plan-bevestig], [data-plan-weiger]").forEach(knop =>
+        knop.addEventListener("click", async () => {
+            const bevestig = knop.hasAttribute("data-plan-bevestig");
+            if (!bevestig && !confirm("Voorstel weigeren? De andere kapitein krijgt een melding en kan een nieuwe datum voorstellen.")) return;
+            knop.disabled = true;
+            const { error } = await supabaseClient.rpc("captain_confirm_plan", {
+                p_match_id: knop.dataset.planBevestig || knop.dataset.planWeiger,
+                p_bevestig: bevestig
+            });
+            if (error) { alert("Mislukt: " + error.message); knop.disabled = false; return; }
+            pokePushVerzender();
+            await laadKapiteinWedstrijden();
+            await laadWedstrijdkalender();
+        }));
     houder.querySelectorAll("[data-datum-chip]").forEach(chip =>
         chip.addEventListener("click", () => {
             const formulier = chip.closest(".wedstrijd-kaart")?.querySelector("[data-plan-form]");
