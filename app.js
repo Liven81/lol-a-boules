@@ -3027,7 +3027,7 @@ async function laadMatrix() {
                 (w.home_team_id === rij.id && w.away_team_id === kolom.id)
                 || (w.home_team_id === kolom.id && w.away_team_id === rij.id));
             const richtingen = rondes === 2
-                ? [{ thuis: rij.id, label: "Heen" }, { thuis: kolom.id, label: "Terug" }]
+                ? [{ thuis: rij.id, label: "H" }, { thuis: kolom.id, label: "T" }]
                 : [{ thuis: null, label: "" }];
             const regels = richtingen.map(({ thuis, label }) => {
                 const w = thuis
@@ -3047,7 +3047,7 @@ async function laadMatrix() {
         return `<tr><th>${escapeHtml(rij.name)}</th>${cellen}</tr>`;
     }).join("");
     houder.innerHTML = `<table class="matrix"><thead><tr><th></th>${kop}</tr></thead><tbody>${rijen}</tbody></table>
-        <p class="muted">Lees per rij: de score of datum van die ploeg tegen elke tegenstander. Thuisploeg staat vooraan in de kalender.</p>`;
+        <p class="muted">Legende: <strong>H</strong> = heenwedstrijd (rijploeg thuis), <strong>T</strong> = terugwedstrijd (rijploeg uit). Per cel de datum of score van die ploeg tegen de tegenstander.</p>`;
 }
 
 laadInschrijfStatus();
