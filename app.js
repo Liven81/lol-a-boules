@@ -3021,7 +3021,7 @@ async function laadMatrix() {
                 if (w.score_status === "confirmed") {
                     const score = w.home_team_id === rij.id
                         ? `${w.home_score}–${w.away_score}` : `${w.away_score}–${w.home_score}`;
-                    return `${voor}<strong>${score}</strong>`;
+                    return `${voor}<strong class="matrix-score-definitief">${score}</strong>`;
                 }
                 return `${voor}${w.scheduled_at ? korteDatum(w.scheduled_at) : "gepland"}`;
             }).join("<br>");
@@ -3234,7 +3234,7 @@ async function laadBeschikbaarheid() {
         [w.home_team_id, w.away_team_id].forEach(tid => {
             if (!teamIds.includes(tid)) return;
             if (!wedstrijdPerDag.has(tid)) wedstrijdPerDag.set(tid, new Map());
-            wedstrijdPerDag.get(tid).set(sleutel, uur);
+            wedstrijdPerDag.get(tid).set(sleutel, { uur, definitief: w.score_status === "confirmed" });
         });
     });
     beschikbaarheidData = new Map(teamIds.map(id => [id, new Map()]));
@@ -3267,9 +3267,10 @@ async function laadBeschikbaarheid() {
             const misschien = entries.filter(e => e.status === "misschien").length;
             const eigen = entries.find(e => e.player_id === mijnId)?.status || "";
             const verleden = dag < vandaag;
-            const wedstrijdUur = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
+            const wedstrijdInfoDag = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
+            const wedstrijdUur = wedstrijdInfoDag?.uur;
             if (kan >= 3 && !verleden) beste.push(dag);
-            cellen += `<span class="beschik-dag ${kan >= 3 ? "genoeg" : (kan + misschien >= 3 ? "bijna" : "")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""}"
+            cellen += `<span class="beschik-dag ${kan >= 3 ? "genoeg" : (kan + misschien >= 3 ? "bijna" : "")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
                 title="${d} ${maandNaam}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">
                 <span class="beschik-datum">${d}</span>
                 <span class="beschik-aantal">${wedstrijdUur ? "🏆 " + wedstrijdUur : (kan ? kan + " ✓" : "") + (misschien ? " " + misschien + " ?" : "")}</span>
@@ -3289,13 +3290,14 @@ async function laadBeschikbaarheid() {
                     .find(e => e.player_id === lid.id)?.status || "";
                 const verleden = dag < vandaag;
                 const eigen = lid.id === mijnId;
-                const wedstrijdUur = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
+                const wedstrijdInfoDag = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
+                const wedstrijdUur = wedstrijdInfoDag?.uur;
                 const label = wedstrijdUur ? `${d}<small>🏆${wedstrijdUur}</small>` : `${d}`;
                 rij += eigen && !verleden
-                    ? `<button type="button" class="lid-dag ${status.replace("_","-")} ${wedstrijdUur ? "wedstrijd" : ""}"
+                    ? `<button type="button" class="lid-dag ${status.replace("_","-")} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
                         data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}"
                         data-beschik-status="${status}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""} — tik om te wisselen">${label}</button>`
-                    : `<span class="lid-dag ${status.replace("_","-")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">${label}</span>`;
+                    : `<span class="lid-dag ${status.replace("_","-")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">${label}</span>`;
             }
             return `<div class="lid-rij">
                 <span class="lid-naam">${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}${lid.id === mijnId ? " — jij" : ""}</span>
@@ -3373,7 +3375,7 @@ function tekenAlgemeneKalender(wedstrijden, teamsPerId, terreinenPerId, locaties
             const uur = new Date(w.scheduled_at)
                 .toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" });
             const locatie = locatiesPerId?.get(terreinenPerId?.get(w.court_id)?.venue_id)?.name || "";
-            return `<span class="algemeen-wedstrijd">🏆 ${uur} ${escapeHtml(locatie)}</span>`;
+            return `<span class="algemeen-wedstrijd ${w.score_status === "confirmed" ? "definitief" : ""}">🏆 ${uur} ${escapeHtml(locatie)}${w.score_status === "confirmed" ? " · " + w.home_score + "–" + w.away_score : ""}</span>`;
         }).join("");
         const titel = lijst.map(w => `${new Date(w.scheduled_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })} ${teamsPerId.get(w.home_team_id)?.name || "?"} – ${teamsPerId.get(w.away_team_id)?.name || "?"}`).join("\n");
         cellen += `<button type="button" class="beschik-dag algemeen-dag ${lijst.length ? "wedstrijd" : ""} ${dag < vandaag ? "verleden" : ""}"
@@ -3410,7 +3412,7 @@ document.getElementById("algemene-kalender")?.addEventListener("click", (event) 
                   const locatie = locatiesPerId?.get(terreinenPerId?.get(w.court_id)?.venue_id)?.name || "";
                   const score = w.score_status === "confirmed"
                       ? ` · ${w.home_score}–${w.away_score}` : "";
-                  return `<p class="algemeen-detail-regel">🏆 ${uur} · ${escapeHtml(teamsPerId.get(w.home_team_id)?.name || "?")} – ${escapeHtml(teamsPerId.get(w.away_team_id)?.name || "?")} · ${escapeHtml(locatie)}${score}</p>`;
+                  return `<p class="algemeen-detail-regel ${w.score_status === "confirmed" ? "definitief" : ""}">🏆 ${uur} · ${escapeHtml(teamsPerId.get(w.home_team_id)?.name || "?")} – ${escapeHtml(teamsPerId.get(w.away_team_id)?.name || "?")} · ${escapeHtml(locatie)}${score}</p>`;
               }).join("")
             : `<p class="muted">${datumTekst}: geen wedstrijden.</p>`;
         document.querySelectorAll(".algemeen-dag").forEach(el =>
