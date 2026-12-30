@@ -1568,11 +1568,11 @@ async function laadKapiteinTaken() {
     const blok = document.getElementById("kapitein-taken");
     if (!blok) return;
     if (!mijnGebruiker) return;
-    if (!mijnKapiteinTeams.size) {
+    if (!mijnDeelnemerTeams.size) {
         blok.innerHTML = '<p class="muted">Dit account is (nog) niet als kapitein aan een ploeg gekoppeld. De organisatie koppelt kapiteins aan hun team; daarna verschijnen je taken hier.</p>';
         return;
     }
-    const teamIds = [...mijnKapiteinTeams];
+    const teamIds = [...mijnDeelnemerTeams];
     const { data: wedstrijden, error } = await supabaseClient
         .from("matches")
         .select("id, home_team_id, away_team_id, challenger_team_id, scheduled_at, score_status, home_score, away_score, set_scores")
@@ -1587,8 +1587,8 @@ async function laadKapiteinTaken() {
         const uitdager = w.challenger_team_id || w.home_team_id;
         const uitgedaagde = uitdager === w.home_team_id ? w.away_team_id : w.home_team_id;
         return (w.score_status === "planned" || w.score_status === "disputed")
-            ? mijnKapiteinTeams.has(uitdager)
-            : mijnKapiteinTeams.has(uitgedaagde);
+            ? mijnDeelnemerTeams.has(uitdager)
+            : mijnDeelnemerTeams.has(uitgedaagde);
     });
     if (!taken.length) {
         blok.innerHTML = '<p class="muted">Geen openstaande taken.</p>';
@@ -1760,8 +1760,8 @@ function tekenScoreBlok(id) {
     const uitgedaagde = uitdager === w.home_team_id ? w.away_team_id : w.home_team_id;
     const uitdagerNaam = uitdager === w.home_team_id ? item.thuisNaam : item.uitNaam;
     const uitgedaagdeNaam = uitgedaagde === w.home_team_id ? item.thuisNaam : item.uitNaam;
-    const ikBenUitdager = mijnKapiteinTeams.has(uitdager);
-    const ikBenUitgedaagde = mijnKapiteinTeams.has(uitgedaagde);
+    const ikBenUitdager = mijnDeelnemerTeams.has(uitdager);
+    const ikBenUitgedaagde = mijnDeelnemerTeams.has(uitgedaagde);
 
     let html = "";
     if (w.score_status === "confirmed") {
