@@ -1940,3 +1940,7 @@ button.lid-dag { cursor: pointer; }
 .reactie p { margin: .1rem 0; }
 
 .kalender-wedstrijd.definitief { background: #fdecea; }
+
+.algemeen-wedstrijd.definitief, .algemeen-detail-regel.definitief,
+.matrix-score-definitief { background: #fdecea; border-radius: 4px; padding: 0 .25rem; }
+.beschik-dag.definitief, .lid-dag.definitief { background: #fdecea !important; }
