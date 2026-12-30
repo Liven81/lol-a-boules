@@ -3014,6 +3014,7 @@ async function laadMatrix() {
     const houder = document.getElementById("matrix-inhoud");
     if (!houder) return;
     const { ploegen, wedstrijden } = await haalPloegenEnWedstrijden();
+    const rondes = await aantalRondes();
     if (ploegen.length < 2) {
         houder.innerHTML = '<p class="muted">Zodra er minstens twee ploegen goedgekeurd zijn, verschijnt hier de volledige wedstrijdmatrix.</p>';
         return;
@@ -3025,14 +3026,21 @@ async function laadMatrix() {
             const paar = wedstrijden.filter(w =>
                 (w.home_team_id === rij.id && w.away_team_id === kolom.id)
                 || (w.home_team_id === kolom.id && w.away_team_id === rij.id));
-            if (!paar.length) return '<td class="muted">nog te plannen</td>';
-            const regels = paar.map(w => {
+            const richtingen = rondes === 2
+                ? [{ thuis: rij.id, label: "Heen" }, { thuis: kolom.id, label: "Terug" }]
+                : [{ thuis: null, label: "" }];
+            const regels = richtingen.map(({ thuis, label }) => {
+                const w = thuis
+                    ? paar.find(x => x.home_team_id === thuis)
+                    : paar[0];
+                const voor = label ? `<span class="muted">${label}:</span> ` : "";
+                if (!w) return `${voor}<span class="muted">nog te plannen</span>`;
                 if (w.score_status === "confirmed") {
                     const score = w.home_team_id === rij.id
                         ? `${w.home_score}–${w.away_score}` : `${w.away_score}–${w.home_score}`;
-                    return `<strong>${score}</strong>`;
+                    return `${voor}<strong>${score}</strong>`;
                 }
-                return w.scheduled_at ? korteDatum(w.scheduled_at) : "gepland";
+                return `${voor}${w.scheduled_at ? korteDatum(w.scheduled_at) : "gepland"}`;
             }).join("<br>");
             return `<td>${regels}</td>`;
         }).join("");
