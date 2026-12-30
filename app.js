@@ -3194,6 +3194,10 @@ async function laadBeschikbaarheid() {
 
     const { data: ploegen } = await supabaseClient.from("teams")
         .select("id, name").in("id", teamIds);
+    const { data: teamleden } = await supabaseClient.from("players")
+        .select("id, team_id, first_name, last_name, is_captain")
+        .in("team_id", teamIds).eq("is_active", true)
+        .order("is_captain", { ascending: false });
     const { data: rijen, error } = await supabaseClient.from("player_availability")
         .select("player_id, team_id, day, status")
         .in("team_id", teamIds).gte("day", iso(maandStart)).lt("day", iso(maandEinde));
@@ -3243,7 +3247,31 @@ async function laadBeschikbaarheid() {
             ? `<p class="muted">In ${maandNaam} minstens 3 spelers op: <strong>${beste.slice(0,8).map(d =>
                 d.toLocaleDateString("nl-BE", { weekday: "short", day: "numeric", month: "short" })).join(", ")}</strong></p>`
             : `<p class="muted">Nog geen dag in ${maandNaam} waarop 3 spelers kunnen.</p>`;
+        const leden = (teamleden || []).filter(l => l.team_id === ploeg.id);
+        const perLid = leden.map(lid => {
+            let rij = "";
+            for (let d = 1; d <= dagenInMaand; d++) {
+                const dag = new Date(maandStart.getFullYear(), maandStart.getMonth(), d);
+                const sleutel = iso(dag);
+                const status = (perDag.get(sleutel) || [])
+                    .find(e => e.player_id === lid.id)?.status || "";
+                const verleden = dag < vandaag;
+                const eigen = lid.id === mijnId;
+                rij += eigen && !verleden
+                    ? `<button type="button" class="lid-dag ${status.replace("_","-")}"
+                        data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}"
+                        data-beschik-status="${status}" title="${d} ${maandNaam} — tik om te wisselen">${d}</button>`
+                    : `<span class="lid-dag ${status.replace("_","-")} ${verleden ? "verleden" : ""}" title="${d} ${maandNaam}">${d}</span>`;
+            }
+            return `<div class="lid-rij">
+                <span class="lid-naam">${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}${lid.id === mijnId ? " — jij" : ""}</span>
+                <div class="lid-dagen">${rij}</div>
+            </div>`;
+        }).join("");
         return `<p><strong>${escapeHtml(ploeg.name)}</strong></p>
+            <p class="muted">Per teamlid: tik in je eigen rij op een dag om te wisselen tussen kan, misschien en kan niet. Je ziet meteen de agenda van je ploeggenoten.</p>
+            ${perLid}
+            <p><strong>Groepskalender</strong></p>
             <div class="beschik-raster">${weekkop}${cellen}</div>${besteTekst}`;
     }).join("");
 }
