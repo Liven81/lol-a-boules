@@ -1776,3 +1776,34 @@ drop trigger if exists matches_team_overlap on public.matches;
 create trigger matches_team_overlap
   before insert or update of scheduled_at, home_team_id, away_team_id on public.matches
   for each row execute function public.matches_no_team_overlap();
+
+-- Hulpvragen aan de organisatie (30 december 2026)
+create table if not exists public.help_questions (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text,
+  question text not null,
+  answered boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.help_questions enable row level security;
+drop policy if exists help_questions_insert on public.help_questions;
+create policy help_questions_insert on public.help_questions
+  for insert with check (char_length(trim(name)) >= 2 and char_length(trim(question)) >= 5);
+drop policy if exists help_questions_admin on public.help_questions;
+create policy help_questions_admin on public.help_questions
+  for all using (public.is_lol_cup_admin()) with check (public.is_lol_cup_admin());
+grant insert on public.help_questions to anon, authenticated;
+grant select, update, delete on public.help_questions to authenticated;
+
+create or replace function public.help_question_notify()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.notification_events (type, audience, title, body, url)
+  values ('help_question', 'admins', 'Nieuwe hulpvraag',
+    new.name || ': ' || left(new.question, 120), './#matches');
+  return new;
+end; $$;
+drop trigger if exists help_questions_notify on public.help_questions;
+create trigger help_questions_notify after insert on public.help_questions
+  for each row execute function public.help_question_notify();
