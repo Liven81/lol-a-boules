@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LOL CUP">
-<link rel="stylesheet" href="style.css?v=82">
+<link rel="stylesheet" href="style.css?v=83">
   
 </head>
   
@@ -87,6 +87,7 @@
       <section id="overviewView" class="grid">
         <div class="panel">
           <h3>🏆 Klassement</h3>
+          <p class="rondes-vermelding" data-rondes-vermelding></p>
           <div id="overzicht-klassement"><p class="muted">Laden...</p></div>
           <p><button type="button" class="btn secondary klein" data-ga-naar="standings">Volledig klassement</button></p>
         </div>
@@ -123,6 +124,7 @@
       <!-- KLASSEMENT -->
       <section id="standingsView" class="panel hidden">
         <h3>Klassement 2027</h3>
+        <p class="rondes-vermelding" data-rondes-vermelding></p>
 
         <p class="muted">
           Alleen definitieve uitslagen (ingegeven door de uitdagende
@@ -725,7 +727,7 @@
       <span>LOL CUP 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">LOL CUP appversie v82</p>
+    <p class="muted app-versie">LOL CUP appversie v83</p>
 
   </div>
 
@@ -796,7 +798,7 @@
 
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=82"></script>
+  <script src="app.js?v=83"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
