@@ -435,26 +435,9 @@ try {
                     ${datum} · ${uur} uur
                 </div>
 
-                <div class="kalender-ploegen">
-                    <div class="kalender-ploeg">${thuisNaam}</div>
-                    <div class="kalender-tegen">VS</div>
-                    <div class="kalender-ploeg">${uitNaam}</div>
-                </div>
-
-                <div class="kalender-details">
-                    <div>
-                        <strong>Locatie:</strong>
-                        ${locatieNaam}${adres}
-                    </div>
-
-                    <div>
-                        <strong>Speelplein:</strong>
-                        ${terreinNaam}
-                    </div>
-
-                    ${welkom}
-                    ${opmerking}
-                </div>
+                <div class="kalender-ploegen-compact"><strong>${thuisNaam} – ${uitNaam}</strong>
+                    <span class="muted">· ${locatieNaam} (${terreinNaam})</span></div>
+                ${welkom}${opmerking}
 
                 <div class="wedstrijd-score" data-score-voor="${wedstrijd.id}"></div>
 
@@ -462,7 +445,7 @@ try {
                     <button type="button" class="btn secondary klein" data-actie="reacties" data-match="${wedstrijd.id}">💬 Reacties</button>
                 </div>
 
-                <div class="wedstrijd-detail" data-detail="${wedstrijd.id}"><p class="muted">Reacties laden...</p></div>
+                <div class="wedstrijd-detail hidden" data-detail="${wedstrijd.id}"></div>
             </article>
         `;
     }).join("");
