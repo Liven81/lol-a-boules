@@ -1909,3 +1909,5 @@ button.lid-dag { cursor: pointer; }
 .lid-dag.misschien { background: #fff3cd; border-color: #d9a400; }
 .lid-dag.kan-niet { background: #f8d7da; border-color: #c0392b; }
 .lid-dag.verleden { opacity: .35; }
+
+#beschikbaarheid-kaart { grid-column: 1 / -1; }
