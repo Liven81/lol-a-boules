@@ -430,7 +430,7 @@ try {
             : "";
 
         return `
-            <article class="kalender-wedstrijd">
+            <article class="kalender-wedstrijd ${wedstrijd.score_status === "confirmed" ? "definitief" : ""}">
                 <div class="kalender-datum">
                     ${datum} · ${uur} uur
                 </div>
