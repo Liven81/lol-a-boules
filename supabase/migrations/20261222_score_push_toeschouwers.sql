@@ -1621,3 +1621,33 @@ from public.venues where name = 'Rusthuis Molenkouter'
 and not exists (select 1 from public.venue_blocks b
   join public.venues v on v.id = b.venue_id
   where v.name = 'Rusthuis Molenkouter' and b.weekday = 1);
+
+-- Ook gewone deelnemers mogen scores ingeven/bevestigen (tip van een
+-- andere stratencompetitie, 30 december 2026): als de kapitein er
+-- die avond niet is, hoeft de wedstrijd niet te wachten.
+create or replace function public.is_member_of(p_team_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.players
+    where team_id = p_team_id and user_id = auth.uid() and is_active
+  );
+$$;
+revoke all on function public.is_member_of(uuid) from public;
+grant execute on function public.is_member_of(uuid) to authenticated;
+
+do $$
+declare f record; def text;
+begin
+  for f in
+    select p.oid from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('submit_lol_cup_sets', 'confirm_lol_cup_score', 'dispute_lol_cup_score')
+  loop
+    def := pg_get_functiondef(f.oid);
+    def := replace(def, 'public.is_captain_of', 'public.is_member_of');
+    def := replace(def, 'Alleen de kapitein van de uitdagende ploeg kan de score ingeven.',
+                        'Alleen een deelnemer van de uitdagende ploeg kan de score ingeven.');
+    execute def;
+  end loop;
+end $$;
