@@ -1960,3 +1960,6 @@ button.lid-dag { cursor: pointer; }
 #hulp-formulier input, #hulp-formulier textarea { padding: .55rem; border: 1px solid #ccc; border-radius: 8px; font: inherit; }
 
 .wedstrijd-kaart.voorgesteld { background: #fff8e1; border-left: 4px solid #e0a800; }
+
+.winnaar { background: #d9f2d9; border-radius: 4px; padding: 0 .3rem; }
+.verliezer { background: #fdecea; border-radius: 4px; padding: 0 .3rem; }
