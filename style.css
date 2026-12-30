@@ -1958,3 +1958,5 @@ button.lid-dag { cursor: pointer; }
 .hulp-vraag summary { cursor: pointer; font-weight: 600; }
 #hulp-formulier { display: grid; gap: .5rem; margin-top: .8rem; }
 #hulp-formulier input, #hulp-formulier textarea { padding: .55rem; border: 1px solid #ccc; border-radius: 8px; font: inherit; }
+
+.wedstrijd-kaart.voorgesteld { background: #fff8e1; border-left: 4px solid #e0a800; }
