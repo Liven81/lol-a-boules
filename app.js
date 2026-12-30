@@ -2169,8 +2169,12 @@ function spelerRijHtml(prefix, index, verplicht) {
             <input type="text" id="${prefix}-achternaam-${index}" maxlength="60" autocomplete="family-name" ${verplicht ? "required" : ""}>
         </div>
         <div class="form-veld">
-            <label for="${prefix}-speleremail-${index}">E-mailadres (voor uitnodiging met QR-code)</label>
+            <label for="${prefix}-speleremail-${index}">E-mailadres (voor de uitnodiging)</label>
             <input type="email" id="${prefix}-speleremail-${index}" maxlength="120" autocomplete="email" placeholder="naam@voorbeeld.be">
+        </div>
+        <div class="form-veld">
+            <label for="${prefix}-gsm-${index}">Gsmnummer (optioneel, alleen kapiteins en beheer zien dit)</label>
+            <input type="tel" id="${prefix}-gsm-${index}" maxlength="20" autocomplete="tel" placeholder="0477 12 34 56">
         </div>
         <label class="mijn-check speler-kapitein">
             <input type="radio" name="${prefix}-kapitein" value="${index}" ${index === 0 ? "checked" : ""}> kapitein
@@ -2191,6 +2195,7 @@ function leesSpelers(prefix, container) {
             first_name: voornaam,
             last_name: achternaam,
             email: veld("speleremail"),
+            phone: veld("gsm"),
             volledig: `${voornaam} ${achternaam}`.trim(),
             compleet: Boolean(voornaam && achternaam),
             leeg: !voornaam && !achternaam && !veld("speleremail")
@@ -2213,6 +2218,7 @@ function herstelSpelers(prefix, bewaard) {
         zet("voornaam", speler.first_name);
         zet("achternaam", speler.last_name);
         zet("speleremail", speler.email);
+        zet("gsm", speler.phone);
     });
 }
 
