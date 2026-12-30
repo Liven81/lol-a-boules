@@ -3291,7 +3291,11 @@ async function laadBeschikbaarheid() {
                 <div class="lid-dagen">${rij}</div>
             </div>`;
         }).join("");
-        return `<p><strong>${escapeHtml(ploeg.name)}</strong></p>
+        const eigenIngevuld = [...perDag.entries()].filter(([dag, entries]) =>
+            entries.some(e => e.player_id === mijnId)).length;
+        const invulMelding = eigenIngevuld < 15
+            ? `<p class="beschik-invullen">📅 Je agenda voor ${maandNaam} is nog maar voor ${eigenIngevuld} dag${eigenIngevuld === 1 ? "" : "en"} ingevuld. Vul hem aan zodat je kapitein wedstrijden kan inplannen.</p>` : "";
+        return `<p><strong>${escapeHtml(ploeg.name)}</strong></p>${invulMelding}
             <p class="muted">Per teamlid: tik in je eigen rij op een dag om te wisselen tussen kan, misschien en kan niet. Je ziet meteen de agenda van je ploeggenoten.</p>
             ${perLid}
             <p><strong>Groepskalender</strong></p>
@@ -3312,6 +3316,9 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
     const volgorde = ["", "kan", "misschien", "kan_niet"];
     const huidig = knop.dataset.beschikStatus || "";
     const nieuw = volgorde[(volgorde.indexOf(huidig) + 1) % volgorde.length];
+    if (huidig === "kan" && nieuw !== "kan" && knop.classList.contains("wedstrijd")) {
+        if (!confirm("Op deze dag is een wedstrijd van je ploeg gepland. Je kapitein krijgt een melding dat je mogelijk niet kan. Toch wijzigen?")) return;
+    }
     knop.disabled = true;
     const { error } = await supabaseClient.rpc("set_lol_cup_availability", {
         p_team_id: knop.dataset.beschikTeam,
@@ -3323,6 +3330,7 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
         knop.disabled = false;
         return;
     }
+    if (typeof stootPushAan === "function") stootPushAan();
     await laadBeschikbaarheid();
 });
 
