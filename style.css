@@ -1922,3 +1922,10 @@ button.lid-dag { cursor: pointer; }
 .algemeen-wedstrijd { display: block; font-size: .72rem; line-height: 1.35; text-align: left; }
 
 .beschik-invullen { background: #fff3cd; border: 1px solid #e0a800; border-radius: 8px; padding: .6rem .8rem; }
+
+.algemeen-raster .beschik-dag { text-align: left; align-items: flex-start; }
+.algemeen-raster .beschik-datum { text-align: left; }
+.algemeen-dag { cursor: pointer; font: inherit; }
+.algemeen-dag.gekozen { outline: 3px solid #7b2d8b; outline-offset: -3px; background: #f3e8f7; }
+.algemeen-detail-regel { margin: .25rem 0; }
+#algemene-dag-detail { margin-top: .8rem; }
