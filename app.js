@@ -2589,6 +2589,11 @@ async function laadInschrijfStatus() {
             banner.classList.add("hidden");
         }
     }
+    document.querySelectorAll("[data-rondes-vermelding]").forEach(el => {
+        el.textContent = inst.rounds === 2
+            ? "🔁 Heen- en terugrondes: elke ploeg speelt twee keer tegen elke tegenstander, één keer thuis en één keer uit."
+            : "Enkele ronde: elke ploeg speelt één keer tegen elke tegenstander.";
+    });
     document.querySelector('nav [data-view="inschrijven"]')?.classList.toggle(
         "hidden", inschrijvingenGesloten(inst));
     if (inschrijvingenGesloten(inst)) {
