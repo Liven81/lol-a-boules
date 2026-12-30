@@ -1807,3 +1807,70 @@ end; $$;
 drop trigger if exists help_questions_notify on public.help_questions;
 create trigger help_questions_notify after insert on public.help_questions
   for each row execute function public.help_question_notify();
+
+-- Wedstrijd voorstellen en laten bevestigen (30 december 2026).
+-- Kapitein plant = voorstel. Tegenkapitein bevestigt of weigert.
+-- Geen reactie binnen 72 uur = automatisch definitief.
+alter table public.matches add column if not exists plan_status text not null default 'confirmed';
+alter table public.matches add column if not exists proposed_at timestamptz;
+alter table public.matches add column if not exists proposer_team_id uuid references public.teams(id);
+
+create or replace function public.captain_confirm_plan(p_match_id uuid, p_bevestig boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_match public.matches%rowtype; v_tegen uuid;
+begin
+  select * into v_match from public.matches where id = p_match_id;
+  if v_match.id is null then raise exception 'Wedstrijd niet gevonden.'; end if;
+  if v_match.plan_status <> 'proposed' then
+    raise exception 'Deze wedstrijd is al definitief gepland.';
+  end if;
+  v_tegen := case when v_match.proposer_team_id = v_match.home_team_id
+    then v_match.away_team_id else v_match.home_team_id end;
+  if not public.is_captain_of(v_tegen) and not public.is_lol_cup_admin() then
+    raise exception 'Alleen de kapitein van de tegenploeg kan dit voorstel bevestigen of weigeren.';
+  end if;
+  if p_bevestig then
+    update public.matches set plan_status = 'confirmed' where id = p_match_id;
+    insert into public.notification_events (type, audience, match_id, target_team_id, title, body, url)
+    values ('plan_confirmed', 'target_captain', p_match_id, v_match.proposer_team_id,
+      'Wedstrijd bevestigd',
+      'Je voorgestelde wedstrijd op ' ||
+        to_char(v_match.scheduled_at at time zone 'Europe/Brussels', 'DD/MM om HH24:MI') ||
+        ' is bevestigd door de tegenploeg.', './#mijn');
+  else
+    insert into public.notification_events (type, audience, match_id, target_team_id, title, body, url)
+    values ('plan_declined', 'target_captain', null, v_match.proposer_team_id,
+      'Wedstrijdvoorstel geweigerd',
+      'Je voorstel voor ' ||
+        to_char(v_match.scheduled_at at time zone 'Europe/Brussels', 'DD/MM om HH24:MI') ||
+        ' is geweigerd. Stel een andere datum voor.', './#mijn');
+    delete from public.matches where id = p_match_id;
+  end if;
+end; $$;
+grant execute on function public.captain_confirm_plan(uuid, boolean) to authenticated;
+
+create or replace function public.auto_confirm_plans()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.matches set plan_status = 'confirmed'
+  where plan_status = 'proposed' and proposed_at < now() - interval '72 hours';
+end; $$;
+grant execute on function public.auto_confirm_plans() to anon, authenticated;
+
+
+do $$
+declare def text;
+begin
+  select pg_get_functiondef(p.oid) into def from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname = 'captain_plan_lol_cup_match' limit 1;
+  if position('plan_status' in def) = 0 then
+    def := replace(def,
+      'scheduled_at, court_id, score_status',
+      'scheduled_at, court_id, score_status, plan_status, proposed_at, proposer_team_id');
+    def := replace(def,
+      'p_challenger_team_id, p_scheduled_at, v_court, ''planned''',
+      'p_challenger_team_id, p_scheduled_at, v_court, ''planned'', ''proposed'', now(), p_challenger_team_id');
+    execute def;
+  end if;
+end $$;
