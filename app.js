@@ -2861,18 +2861,21 @@ async function laadMogelijkeWedstrijden() {
         const uitMap = beschikbaarPerPloeg.get(uitId) || new Map();
         const dagen = [...new Set([...thuisMap.keys(), ...uitMap.keys()])].sort();
         if (!dagen.length) return '<p class="muted">Nog geen beschikbaarheid aangeduid. Elke datum blijft kiesbaar, ook met een reserve van buiten de ploeg.</p>';
-        const chips = dagen.slice(0, 14).map(dag => {
+        const chips = dagen.filter(dag => {
+            const t = thuisMap.get(dag) || { kan: 0 };
+            const u = uitMap.get(dag) || { kan: 0 };
+            return t.kan >= 3 || u.kan >= 3;
+        }).slice(0, 14).map(dag => {
             const t = thuisMap.get(dag) || { kan: 0, misschien: 0 };
             const u = uitMap.get(dag) || { kan: 0, misschien: 0 };
-            const klasse = (t.kan >= 3 && u.kan >= 3) ? "goed"
-                : (t.kan >= 3 || u.kan >= 3) ? "half" : "rood";
+            const klasse = (t.kan >= 3 && u.kan >= 3) ? "goed" : "half";
             const label = new Date(dag + "T12:00:00").toLocaleDateString("nl-BE",
                 { weekday: "short", day: "numeric", month: "short" });
-            const reserve = klasse === "rood" ? " · reserve nodig" : "";
             return `<button type="button" class="datum-chip ${klasse}" data-datum-chip="${dag}"
-                title="${label}: thuis ${t.kan} kunnen, uit ${u.kan} kunnen${reserve}">${label} · ${t.kan}–${u.kan}${reserve}</button>`;
+                title="${label}: thuis ${t.kan} kunnen, uit ${u.kan} kunnen">${label} · ${t.kan}–${u.kan}</button>`;
         }).join("");
-        return `<p class="muted">Datums uit de beschikbaarheidskalenders (thuis–uit spelers die kunnen). Groen = beide ploegen compleet, rood mag ook, dan speelt er een reserve mee:</p>
+        if (!chips) return '<p class="muted">Nog geen datum waarop minstens één ploeg compleet is. Elke datum blijft manueel kiesbaar hieronder, bijvoorbeeld na mondeling overleg of met een reserve.</p>';
+        return `<p class="muted">Datums uit de beschikbaarheidskalenders (thuis–uit spelers die kunnen). Groen = beide ploegen compleet. Een andere datum kan altijd manueel hieronder:</p>
             <div class="datum-chips">${chips}</div>`;
     };
     houder.innerHTML = [...mijnKapiteinTeams].map(eigenId => {
