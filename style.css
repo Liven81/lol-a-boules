@@ -1931,3 +1931,10 @@ button.lid-dag { cursor: pointer; }
 #algemene-dag-detail { margin-top: .8rem; }
 
 .rondes-vermelding { font-weight: 600; }
+
+.kalender-wedstrijd { padding: .6rem .9rem; margin-bottom: .5rem; }
+.kalender-datum { font-size: .85rem; margin-bottom: .15rem; }
+.kalender-ploegen-compact { font-size: 1rem; }
+.wedstrijd-acties { margin-top: .35rem; }
+.reactie { padding: .3rem 0; }
+.reactie p { margin: .1rem 0; }
