@@ -1911,3 +1911,6 @@ button.lid-dag { cursor: pointer; }
 .lid-dag.verleden { opacity: .35; }
 
 #beschikbaarheid-kaart { grid-column: 1 / -1; }
+
+.lid-weekkop span { text-align: center; font-size: .78rem; font-weight: 700;
+  color: var(--muted, #666); text-transform: uppercase; }
