@@ -1703,3 +1703,50 @@ end; $$;
 drop trigger if exists teams_invites on public.teams;
 create trigger teams_invites after update of status on public.teams
   for each row execute function public.queue_lol_cup_invites();
+
+-- Beschikbaarheid wijzigen op een wedstrijddag (30 december 2026):
+-- wie van 'kan' naar misschien/kan niet/leeg gaat terwijl er die dag
+-- een wedstrijd van zijn ploeg gepland is, waarschuwt de kapitein.
+create or replace function public.availability_match_warning()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_match record;
+  v_naam text;
+begin
+  if tg_op = 'INSERT' then
+    return new;
+  end if;
+  if coalesce(old.status, '') <> 'kan' then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'UPDATE' and new.status = 'kan' then
+    return new;
+  end if;
+  select m.id, m.scheduled_at, t.name as team_name
+    into v_match
+  from public.matches m
+  join public.teams t on t.id = old.team_id
+  where (m.home_team_id = old.team_id or m.away_team_id = old.team_id)
+    and (m.scheduled_at at time zone 'Europe/Brussels')::date = old.day
+    and coalesce(m.score_status, 'planned') = 'planned'
+  limit 1;
+  if v_match.id is not null then
+    select first_name || ' ' || last_name into v_naam
+    from public.players where id = old.player_id;
+    insert into public.notification_events
+      (type, audience, match_id, target_team_id, title, body, url)
+    values (
+      'availability_changed', 'target_captain', v_match.id, old.team_id,
+      'Beschikbaarheid gewijzigd',
+      coalesce(v_naam, 'Een teamlid') || ' kan mogelijk niet meer op ' ||
+        to_char(v_match.scheduled_at at time zone 'Europe/Brussels', 'DD/MM om HH24:MI') ||
+        ' (' || v_match.team_name || '). Regel eventueel een reserve.',
+      './#mijn'
+    );
+  end if;
+  return coalesce(new, old);
+end; $$;
+drop trigger if exists availability_warning on public.player_availability;
+create trigger availability_warning
+  after update or delete on public.player_availability
+  for each row execute function public.availability_match_warning();
