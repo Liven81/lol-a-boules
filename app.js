@@ -2681,7 +2681,19 @@ async function laadBeheerWedstrijden() {
                 <strong>${w.home_score}–${w.away_score}${sets}</strong> · ${w.scheduled_at ? korteDatum(w.scheduled_at) : ""} · ${escapeHtml(wachtOp)}</p>`;
         }).join("") : '<p class="muted">Geen scores in afwachting.</p>'}
     </div>`;
-    houder.innerHTML = wachtBlok + (gesorteerd.length ? gesorteerd.map(w => {
+    const { data: hulpvragen } = await supabaseClient.from("help_questions")
+        .select("id, name, email, question, answered, created_at")
+        .order("created_at", { ascending: false }).limit(20);
+    const openVragen = (hulpvragen || []).filter(v => !v.answered);
+    const hulpBlok = `<div class="wedstrijd-kaart">
+        <div class="wedstrijd-kaart-kop"><span>❓ Hulpvragen</span>
+        <span class="status-chip">${openVragen.length} open</span></div>
+        ${(hulpvragen || []).length ? (hulpvragen || []).map(v =>
+            `<p class="algemeen-detail-regel">${v.answered ? "✓" : "•"} <strong>${escapeHtml(v.name)}</strong>${v.email ? " (" + escapeHtml(v.email) + ")" : ""}: ${escapeHtml(v.question)}
+            ${v.answered ? "" : `<button type="button" class="btn secondary klein" data-hulp-beantwoord="${v.id}">Beantwoord</button>`}</p>`).join("")
+            : '<p class="muted">Nog geen hulpvragen.</p>'}
+    </div>`;
+    houder.innerHTML = hulpBlok + wachtBlok + (gesorteerd.length ? gesorteerd.map(w => {
         const start = w.scheduled_at ? new Date(w.scheduled_at) : null;
         const datum = start ? start.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" }) : "";
         const uur = start ? start.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Brussels" }) : "";
@@ -2702,6 +2714,12 @@ async function laadBeheerWedstrijden() {
             </form>` : '<p class="muted">Alleen geplande wedstrijden zonder score kunnen gewijzigd worden.</p>'}
         </div>`;
     }).join("") : '<p class="muted">Nog geen wedstrijden gepland.</p>');
+    houder.querySelectorAll("[data-hulp-beantwoord]").forEach(knop =>
+        knop.addEventListener("click", async () => {
+            await supabaseClient.from("help_questions")
+                .update({ answered: true }).eq("id", knop.dataset.hulpBeantwoord);
+            await laadBeheerWedstrijden();
+        }));
     houder.querySelectorAll("[data-beheer-wijzig]").forEach(formulier =>
         formulier.addEventListener("submit", async (event) => {
             event.preventDefault();
