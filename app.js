@@ -2680,7 +2680,20 @@ async function laadBeheerWedstrijden() {
     const naam = id => ploegen.find(p => p.id === id)?.name || "Ploeg";
     const gesorteerd = [...wedstrijden].sort((x,y) =>
         new Date(x.scheduled_at || 0) - new Date(y.scheduled_at || 0));
-    houder.innerHTML = gesorteerd.length ? gesorteerd.map(w => {
+    const wachtend = gesorteerd.filter(w => ["submitted", "disputed"].includes(w.score_status));
+    const wachtBlok = `<div class="wedstrijd-kaart wachtende-scores">
+        <div class="wedstrijd-kaart-kop"><span>⏳ Scores die nog bevestigd moeten worden</span>
+        <span class="status-chip">${wachtend.length}</span></div>
+        ${wachtend.length ? wachtend.map(w => {
+            const sets = Array.isArray(w.set_scores) ? " (" + w.set_scores.map(x => x.join("-")).join(", ") + ")" : "";
+            const wachtOp = w.score_status === "disputed"
+                ? "betwist — uitdagende ploeg moet opnieuw ingeven"
+                : "wacht op bevestiging van " + naam(w.away_team_id === w.challenger_team_id ? w.home_team_id : w.away_team_id);
+            return `<p class="algemeen-detail-regel">${escapeHtml(naam(w.home_team_id))} – ${escapeHtml(naam(w.away_team_id))}:
+                <strong>${w.home_score}–${w.away_score}${sets}</strong> · ${w.scheduled_at ? korteDatum(w.scheduled_at) : ""} · ${escapeHtml(wachtOp)}</p>`;
+        }).join("") : '<p class="muted">Geen scores in afwachting.</p>'}
+    </div>`;
+    houder.innerHTML = wachtBlok + (gesorteerd.length ? gesorteerd.map(w => {
         const start = w.scheduled_at ? new Date(w.scheduled_at) : null;
         const datum = start ? start.toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" }) : "";
         const uur = start ? start.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Brussels" }) : "";
@@ -2700,7 +2713,7 @@ async function laadBeheerWedstrijden() {
                 <button type="button" class="btn secondary klein" data-beheer-verwijder="${w.id}">Verwijderen</button>
             </form>` : '<p class="muted">Alleen geplande wedstrijden zonder score kunnen gewijzigd worden.</p>'}
         </div>`;
-    }).join("") : '<p class="muted">Nog geen wedstrijden gepland.</p>';
+    }).join("") : '<p class="muted">Nog geen wedstrijden gepland.</p>');
     houder.querySelectorAll("[data-beheer-wijzig]").forEach(formulier =>
         formulier.addEventListener("submit", async (event) => {
             event.preventDefault();
