@@ -1750,3 +1750,29 @@ drop trigger if exists availability_warning on public.player_availability;
 create trigger availability_warning
   after update or delete on public.player_availability
   for each row execute function public.availability_match_warning();
+
+-- Geen dubbele boeking (30 december 2026): een ploeg kan geen twee
+-- wedstrijden tegelijk spelen (90 minuten per wedstrijd).
+create or replace function public.matches_no_team_overlap()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_ploeg text;
+begin
+  if new.scheduled_at is null then return new; end if;
+  select t.name into v_ploeg
+  from public.matches m
+  join public.teams t on t.id in (new.home_team_id, new.away_team_id)
+  where m.id <> new.id
+    and m.scheduled_at is not null
+    and m.scheduled_at < new.scheduled_at + interval '90 minutes'
+    and m.scheduled_at + interval '90 minutes' > new.scheduled_at
+    and t.id in (m.home_team_id, m.away_team_id)
+  limit 1;
+  if v_ploeg is not null then
+    raise exception '% speelt op dat moment al een andere wedstrijd. Kies een ander uur.', v_ploeg;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists matches_team_overlap on public.matches;
+create trigger matches_team_overlap
+  before insert or update of scheduled_at, home_team_id, away_team_id on public.matches
+  for each row execute function public.matches_no_team_overlap();
