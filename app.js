@@ -3151,7 +3151,7 @@ async function laadOverzicht() {
             .slice(0, 5);
         uitslagenHouder.innerHTML = uitslagen.length
             ? `<ul class="overzicht-lijst">${uitslagen.map(w =>
-                `<li><strong>${escapeHtml(naam(w.home_team_id))} ${w.home_score}–${w.away_score} ${escapeHtml(naam(w.away_team_id))}</strong><br>
+                `<li><strong><span class="${w.home_score > w.away_score ? "winnaar" : "verliezer"}">${escapeHtml(naam(w.home_team_id))}</span> ${w.home_score}–${w.away_score} <span class="${w.away_score > w.home_score ? "winnaar" : "verliezer"}">${escapeHtml(naam(w.away_team_id))}</span></strong><br>
                  <span class="muted">${w.scheduled_at ? korteDatum(w.scheduled_at) : ""}</span></li>`).join("")}</ul>`
             : '<p class="muted">Nog geen definitieve uitslagen.</p>';
     }
