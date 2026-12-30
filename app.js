@@ -3249,7 +3249,7 @@ async function laadBeschikbaarheid() {
             : `<p class="muted">Nog geen dag in ${maandNaam} waarop 3 spelers kunnen.</p>`;
         const leden = (teamleden || []).filter(l => l.team_id === ploeg.id);
         const perLid = leden.map(lid => {
-            let rij = "";
+            let rij = '<span></span>'.repeat((maandStart.getDay() + 6) % 7);
             for (let d = 1; d <= dagenInMaand; d++) {
                 const dag = new Date(maandStart.getFullYear(), maandStart.getMonth(), d);
                 const sleutel = iso(dag);
@@ -3265,6 +3265,7 @@ async function laadBeschikbaarheid() {
             }
             return `<div class="lid-rij">
                 <span class="lid-naam">${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}${lid.id === mijnId ? " — jij" : ""}</span>
+                <div class="lid-dagen lid-weekkop">${["ma","di","wo","do","vr","za","zo"].map(d => `<span>${d}</span>`).join("")}</div>
                 <div class="lid-dagen">${rij}</div>
             </div>`;
         }).join("");
