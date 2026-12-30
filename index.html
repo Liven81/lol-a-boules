@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LOL CUP">
-<link rel="stylesheet" href="style.css?v=88">
+<link rel="stylesheet" href="style.css?v=89">
   
 </head>
   
@@ -727,7 +727,7 @@
       <span>LOL CUP 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">LOL CUP appversie v88</p>
+    <p class="muted app-versie">LOL CUP appversie v89</p>
 
   </div>
 
@@ -798,7 +798,7 @@
 
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=88"></script>
+  <script src="app.js?v=89"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -807,6 +807,12 @@
     }
   </script>
 
+  <button type="button" id="hulp-knop" class="hulp-knop" title="Hulp" aria-label="Hulp">?</button>
+  <div id="hulp-paneel" class="hulp-paneel hidden" role="dialog" aria-label="Hulp">
+    <div class="hulp-kop"><strong>Hulp</strong>
+      <button type="button" id="hulp-sluit" aria-label="Sluiten">×</button></div>
+    <div id="hulp-inhoud"></div>
+  </div>
   <button type="button" id="ververs-knop" class="ververs-knop" title="Pagina verversen" aria-label="Pagina verversen">↻</button>
 </body>
 </html>
