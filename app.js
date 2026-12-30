@@ -383,6 +383,7 @@ try {
         }).format(new Date(datum));
     }
 
+    tekenAlgemeneKalender(wedstrijden, teamsPerId);
     kalenderLijst.innerHTML = wedstrijden.map(wedstrijd => {
         const thuisploeg = teamsPerId.get(wedstrijd.home_team_id);
         const uitploeg = teamsPerId.get(wedstrijd.away_team_id);
@@ -3323,4 +3324,49 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
         return;
     }
     await laadBeschikbaarheid();
+});
+
+
+let algemeneKalenderOffset = 0;
+let algemeneKalenderData = null;
+function tekenAlgemeneKalender(wedstrijden, teamsPerId) {
+    algemeneKalenderData = { wedstrijden, teamsPerId };
+    const houder = document.getElementById("algemene-kalender");
+    if (!houder) return;
+    const vandaag = new Date(); vandaag.setHours(0,0,0,0);
+    const maandStart = new Date(vandaag.getFullYear(), vandaag.getMonth() + algemeneKalenderOffset, 1);
+    const maandNaam = maandStart.toLocaleDateString("nl-BE", { month: "long", year: "numeric" });
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    const perDag = new Map();
+    wedstrijden.forEach(w => {
+        const dt = new Date(w.scheduled_at);
+        const sleutel = iso(dt);
+        if (!perDag.has(sleutel)) perDag.set(sleutel, []);
+        perDag.get(sleutel).push(w);
+    });
+    let cellen = '<span></span>'.repeat((maandStart.getDay() + 6) % 7);
+    const dagenInMaand = new Date(maandStart.getFullYear(), maandStart.getMonth() + 1, 0).getDate();
+    for (let d = 1; d <= dagenInMaand; d++) {
+        const dag = new Date(maandStart.getFullYear(), maandStart.getMonth(), d);
+        const lijst = perDag.get(iso(dag)) || [];
+        const uren = lijst.map(w => new Date(w.scheduled_at)
+            .toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })).join(" · ");
+        const titel = lijst.map(w => `${new Date(w.scheduled_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })} ${teamsPerId.get(w.home_team_id)?.name || "?"} – ${teamsPerId.get(w.away_team_id)?.name || "?"}`).join("\n");
+        cellen += `<span class="beschik-dag ${lijst.length ? "wedstrijd" : ""} ${dag < vandaag ? "verleden" : ""}" title="${escapeHtml(titel)}">
+            <span class="beschik-datum">${d}</span>
+            <span class="beschik-aantal">${lijst.length ? "🏆 " + uren : ""}</span>
+        </span>`;
+    }
+    houder.innerHTML = `<div class="beschik-nav">
+        <button type="button" class="btn secondary klein" data-algemeen-maand="-1" ${algemeneKalenderOffset <= 0 ? "disabled" : ""}>‹ Vorige</button>
+        <strong class="beschik-maandnaam">${maandNaam}</strong>
+        <button type="button" class="btn secondary klein" data-algemeen-maand="1" ${algemeneKalenderOffset >= 11 ? "disabled" : ""}>Volgende ›</button>
+    </div>
+    <div class="beschik-raster">${["ma","di","wo","do","vr","za","zo"].map(d => `<span class="beschik-weekkop">${d}</span>`).join("")}${cellen}</div>`;
+}
+document.getElementById("algemene-kalender")?.addEventListener("click", (event) => {
+    const knop = event.target.closest("[data-algemeen-maand]");
+    if (!knop || !algemeneKalenderData) return;
+    algemeneKalenderOffset = Math.min(11, Math.max(0, algemeneKalenderOffset + Number(knop.dataset.algemeenMaand)));
+    tekenAlgemeneKalender(algemeneKalenderData.wedstrijden, algemeneKalenderData.teamsPerId);
 });
