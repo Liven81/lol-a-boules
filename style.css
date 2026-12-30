@@ -1914,3 +1914,7 @@ button.lid-dag { cursor: pointer; }
 
 .lid-weekkop span { text-align: center; font-size: .78rem; font-weight: 700;
   color: var(--muted, #666); text-transform: uppercase; }
+
+.beschik-dag.bijna { background: #fff3cd; border-color: #e0a800; }
+.beschik-dag.wedstrijd, .lid-dag.wedstrijd { outline: 2px solid #7b2d8b; outline-offset: -2px; font-weight: 700; }
+.lid-dag small { display: block; font-size: .62rem; line-height: 1; }
