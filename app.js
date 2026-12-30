@@ -3424,3 +3424,50 @@ document.getElementById("algemene-kalender")?.addEventListener("click", (event) 
     algemeneKalenderOffset = Math.min(11, Math.max(0, algemeneKalenderOffset + Number(knop.dataset.algemeenMaand)));
     tekenAlgemeneKalender(algemeneKalenderData.wedstrijden, algemeneKalenderData.teamsPerId, algemeneKalenderData.terreinenPerId, algemeneKalenderData.locatiesPerId);
 });
+
+
+const HULP_VRAGEN = [
+  ["Hoe schrijf ik mijn ploeg in?", "De kapitein maakt eerst een account aan via de Inloggen-knop bovenaan. Daarna vult hij op de pagina Inschrijven de ploeg in: 3 tot 6 deelnemers met naam, e-mailadres en optioneel gsmnummer. Na goedkeuring door de organisatie krijgen alle leden een uitnodiging om hun account te activeren. Inschrijven is gratis."],
+  ["Hoe activeer ik mijn account?", "Maak een account aan met exact het e-mailadres dat je kapitein heeft opgegeven en kies zelf een wachtwoord. Je wordt automatisch aan je ploeg gekoppeld en ziet alles in Mijn LOL CUP."],
+  ["Wachtwoord vergeten?", "Klik bovenaan op Inloggen en dan op Wachtwoord vergeten. Je krijgt een mail om een nieuw wachtwoord te kiezen."],
+  ["Hoe geef ik mijn beschikbaarheid door?", "Log in en ga naar Mijn LOL CUP, onder Wanneer kan mijn ploeg. Tik in je eigen rij op een dag: groen is kan, geel is misschien, rood is kan niet. Vul je agenda vóór het begin van elke maand in en hou hem actueel."],
+  ["Ik kan toch niet op een wedstrijddag", "Pas je beschikbaarheid aan in Mijn LOL CUP. Je kapitein krijgt automatisch een melding, maar verwittig hem ook zelf zo snel mogelijk zodat er een reserve geregeld kan worden."],
+  ["Hoe wordt een wedstrijd gepland?", "Alleen kapiteins plannen, zodra de inschrijvingen afgesloten zijn. De app stelt datums voor waarop beide ploegen compleet zijn. Je krijgt een melding zodra een wedstrijd van je ploeg gepland is."],
+  ["Hoe geef ik de score in?", "Na de wedstrijd geeft een deelnemer van de uitdagende ploeg de setstanden in via Mijn LOL CUP. Een deelnemer van de andere ploeg bevestigt of betwist. Best-of-3: wie eerst 2 sets wint, wint de wedstrijd; elke set tot 13."],
+  ["Hoe zet ik de app op mijn gsm?", "Open de site in je browser, tik op Delen en kies Zet op beginscherm. Open de app daarna via dat icoon en zet meldingen aan in Mijn LOL CUP."],
+  ["Mag een invaller meespelen?", "Dat beslist de organisatie. Vraag het via het formulier hieronder of aan je kapitein."]
+];
+function tekenHulp() {
+    const inhoud = document.getElementById("hulp-inhoud");
+    if (!inhoud) return;
+    inhoud.innerHTML = HULP_VRAGEN.map(([v, a]) =>
+        `<details class="hulp-vraag"><summary>${v}</summary><p>${a}</p></details>`).join("") +
+        `<form id="hulp-formulier">
+            <p><strong>Staat je vraag er niet bij?</strong> Stel ze aan de organisatie.</p>
+            <input type="text" name="naam" maxlength="60" placeholder="Je naam" required>
+            <input type="email" name="email" maxlength="120" placeholder="Je e-mailadres (voor antwoord)">
+            <textarea name="vraag" maxlength="1000" rows="3" placeholder="Je vraag" required></textarea>
+            <button type="submit" class="btn primary klein">Verstuur vraag</button>
+            <p class="muted" id="hulp-melding"></p>
+        </form>`;
+    document.getElementById("hulp-formulier")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const gegevens = new FormData(event.target);
+        const melding = document.getElementById("hulp-melding");
+        const { error } = await supabaseClient.from("help_questions").insert({
+            name: String(gegevens.get("naam") || "").trim(),
+            email: String(gegevens.get("email") || "").trim() || null,
+            question: String(gegevens.get("vraag") || "").trim()
+        });
+        if (error) { melding.textContent = "Versturen mislukt: " + error.message; return; }
+        pokePushVerzender();
+        melding.textContent = "Bedankt! De organisatie heeft je vraag ontvangen.";
+        event.target.reset();
+    });
+}
+document.getElementById("hulp-knop")?.addEventListener("click", () => {
+    tekenHulp();
+    document.getElementById("hulp-paneel")?.classList.toggle("hidden");
+});
+document.getElementById("hulp-sluit")?.addEventListener("click", () =>
+    document.getElementById("hulp-paneel")?.classList.add("hidden"));
