@@ -383,7 +383,7 @@ try {
         }).format(new Date(datum));
     }
 
-    tekenAlgemeneKalender(wedstrijden, teamsPerId);
+    tekenAlgemeneKalender(wedstrijden, teamsPerId, terreinenPerId, locatiesPerId);
     kalenderLijst.innerHTML = wedstrijden.map(wedstrijd => {
         const thuisploeg = teamsPerId.get(wedstrijd.home_team_id);
         const uitploeg = teamsPerId.get(wedstrijd.away_team_id);
@@ -3329,8 +3329,8 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
 
 let algemeneKalenderOffset = 0;
 let algemeneKalenderData = null;
-function tekenAlgemeneKalender(wedstrijden, teamsPerId) {
-    algemeneKalenderData = { wedstrijden, teamsPerId };
+function tekenAlgemeneKalender(wedstrijden, teamsPerId, terreinenPerId, locatiesPerId) {
+    algemeneKalenderData = { wedstrijden, teamsPerId, terreinenPerId, locatiesPerId };
     const houder = document.getElementById("algemene-kalender");
     if (!houder) return;
     const vandaag = new Date(); vandaag.setHours(0,0,0,0);
@@ -3349,12 +3349,16 @@ function tekenAlgemeneKalender(wedstrijden, teamsPerId) {
     for (let d = 1; d <= dagenInMaand; d++) {
         const dag = new Date(maandStart.getFullYear(), maandStart.getMonth(), d);
         const lijst = perDag.get(iso(dag)) || [];
-        const uren = lijst.map(w => new Date(w.scheduled_at)
-            .toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })).join(" · ");
+        const regels = lijst.map(w => {
+            const uur = new Date(w.scheduled_at)
+                .toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" });
+            const locatie = locatiesPerId?.get(terreinenPerId?.get(w.court_id)?.venue_id)?.name || "";
+            return `<span class="algemeen-wedstrijd">🏆 ${uur} ${escapeHtml(locatie)}</span>`;
+        }).join("");
         const titel = lijst.map(w => `${new Date(w.scheduled_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" })} ${teamsPerId.get(w.home_team_id)?.name || "?"} – ${teamsPerId.get(w.away_team_id)?.name || "?"}`).join("\n");
         cellen += `<span class="beschik-dag ${lijst.length ? "wedstrijd" : ""} ${dag < vandaag ? "verleden" : ""}" title="${escapeHtml(titel)}">
             <span class="beschik-datum">${d}</span>
-            <span class="beschik-aantal">${lijst.length ? "🏆 " + uren : ""}</span>
+            ${regels}
         </span>`;
     }
     houder.innerHTML = `<div class="beschik-nav">
@@ -3368,5 +3372,5 @@ document.getElementById("algemene-kalender")?.addEventListener("click", (event) 
     const knop = event.target.closest("[data-algemeen-maand]");
     if (!knop || !algemeneKalenderData) return;
     algemeneKalenderOffset = Math.min(11, Math.max(0, algemeneKalenderOffset + Number(knop.dataset.algemeenMaand)));
-    tekenAlgemeneKalender(algemeneKalenderData.wedstrijden, algemeneKalenderData.teamsPerId);
+    tekenAlgemeneKalender(algemeneKalenderData.wedstrijden, algemeneKalenderData.teamsPerId, algemeneKalenderData.terreinenPerId, algemeneKalenderData.locatiesPerId);
 });
