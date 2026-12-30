@@ -1,7 +1,7 @@
 // LOL CUP 2027 service worker
 // Statische bestanden: cache-first (spelregels werken offline).
 // Supabase/API-verkeer: altijd netwerk, nooit cachen.
-const CACHE = "lol-cup-v86";
+const CACHE = "lol-cup-v87";
 const CORE = [
   "./",
   "./index.html",
