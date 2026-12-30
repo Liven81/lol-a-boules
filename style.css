@@ -1897,3 +1897,15 @@ form.score-formulier:has(.set-invoer) { display: block; }
   header { flex-wrap: nowrap; }
   .brand-sub { display: none; }
 }
+
+.lid-rij { margin: 10px 0; }
+.lid-naam { font-weight: 600; font-size: .92rem; }
+.lid-dagen { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 4px; }
+.lid-dag { display: flex; align-items: center; justify-content: center; min-height: 34px;
+  border: 1px solid var(--line, #ddd); border-radius: 8px; font-size: .85rem;
+  background: white; color: inherit; font-family: inherit; }
+button.lid-dag { cursor: pointer; }
+.lid-dag.kan { background: #d9f2e2; border-color: #3d9970; }
+.lid-dag.misschien { background: #fff3cd; border-color: #d9a400; }
+.lid-dag.kan-niet { background: #f8d7da; border-color: #c0392b; }
+.lid-dag.verleden { opacity: .35; }
