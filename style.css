@@ -1920,3 +1920,5 @@ button.lid-dag { cursor: pointer; }
 .lid-dag small { display: block; font-size: .62rem; line-height: 1; }
 
 .algemeen-wedstrijd { display: block; font-size: .72rem; line-height: 1.35; text-align: left; }
+
+.beschik-invullen { background: #fff3cd; border: 1px solid #e0a800; border-radius: 8px; padding: .6rem .8rem; }
