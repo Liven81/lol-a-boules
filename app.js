@@ -2969,7 +2969,7 @@ async function laadMogelijkeWedstrijden() {
             });
             if (error) { alert("Mislukt: " + error.message); knop.disabled = false; return; }
             pokePushVerzender();
-            await laadKapiteinWedstrijden();
+            await laadMogelijkeWedstrijden();
             await laadWedstrijdkalender();
         }));
     houder.querySelectorAll("[data-datum-chip]").forEach(chip =>
