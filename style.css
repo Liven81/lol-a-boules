@@ -1929,3 +1929,5 @@ button.lid-dag { cursor: pointer; }
 .algemeen-dag.gekozen { outline: 3px solid #7b2d8b; outline-offset: -3px; background: #f3e8f7; }
 .algemeen-detail-regel { margin: .25rem 0; }
 #algemene-dag-detail { margin-top: .8rem; }
+
+.rondes-vermelding { font-weight: 600; }
