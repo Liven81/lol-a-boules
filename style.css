@@ -1938,3 +1938,5 @@ button.lid-dag { cursor: pointer; }
 .wedstrijd-acties { margin-top: .35rem; }
 .reactie { padding: .3rem 0; }
 .reactie p { margin: .1rem 0; }
+
+.kalender-wedstrijd.definitief { background: #fdecea; }
