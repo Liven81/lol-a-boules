@@ -3506,9 +3506,12 @@ function tekenHulp() {
         event.target.reset();
     });
 }
-document.getElementById("hulp-knop")?.addEventListener("click", () => {
-    tekenHulp();
-    document.getElementById("hulp-paneel")?.classList.toggle("hidden");
+document.addEventListener("click", (event) => {
+    if (event.target.closest("#hulp-knop")) {
+        tekenHulp();
+        document.getElementById("hulp-paneel")?.classList.toggle("hidden");
+    }
+    if (event.target.closest("#hulp-sluit")) {
+        document.getElementById("hulp-paneel")?.classList.add("hidden");
+    }
 });
-document.getElementById("hulp-sluit")?.addEventListener("click", () =>
-    document.getElementById("hulp-paneel")?.classList.add("hidden"));
