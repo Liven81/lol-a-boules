@@ -240,7 +240,6 @@ async function laadLocaties() {
                 <p class="muted">${komend
                     ? `${komend} komende wedstrijd${komend === 1 ? "" : "en"} gepland`
                     : "Nog geen wedstrijden gepland"}</p>
-                <a class="btn secondary klein" href="${route}" target="_blank" rel="noopener">Route naar hier</a>
             </article>`;
     }).join("");
 }
@@ -3154,7 +3153,6 @@ async function laadLocaties2() {
                     <h3>${escapeHtml(locatie.name)}</h3>
                     <p>${aantal} speelplein${aantal === 1 ? "" : "en"}${locatie.address ? " · " + escapeHtml(locatie.address) : ""}</p>
                 </div>
-                <a class="loc2-route" href="${route}" target="_blank" rel="noopener">Route →</a>
             </div>
             <div class="loc2-body">
                 ${bezetting.filter(b => b.venue_id === locatie.id).map(b =>
