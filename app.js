@@ -3330,7 +3330,7 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
         knop.disabled = false;
         return;
     }
-    if (typeof stootPushAan === "function") stootPushAan();
+    pokePushVerzender();
     await laadBeschikbaarheid();
 });
 
