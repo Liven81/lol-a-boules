@@ -1651,3 +1651,55 @@ begin
     execute def;
   end loop;
 end $$;
+
+-- Inschrijven optimaliseren (30 december 2026): gsmnummer optioneel
+-- per deelnemer (alleen beheer/kapiteins zien contacten), en bij
+-- goedkeuring een uitnodigingsmail in de wachtrij per deelnemer.
+-- Geen gegenereerd wachtwoord per mail: het lid activeert via de
+-- link en kiest zelf een wachtwoord.
+alter table public.player_contacts add column if not exists phone text;
+
+do $$
+declare def text;
+begin
+  select pg_get_functiondef(p.oid) into def from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname = 'register_lol_cup_team' limit 1;
+  def := replace(def,
+    'insert into public.player_contacts (player_id, email)',
+    'insert into public.player_contacts (player_id, email, phone)');
+  def := replace(def,
+    'values (v_player, lower(trim(v_speler ->> ''email'')))',
+    'values (v_player, lower(trim(v_speler ->> ''email'')), nullif(trim(coalesce(v_speler ->> ''phone'', '''')), ''''))');
+  def := replace(def,
+    'on conflict (player_id) do update set email = excluded.email;',
+    'on conflict (player_id) do update set email = excluded.email, phone = excluded.phone;');
+  execute def;
+end $$;
+
+create or replace function public.queue_lol_cup_invites()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'approved' and coalesce(old.status, '') <> 'approved' then
+    insert into public.email_queue (to_email, subject, body, kind)
+    select c.email,
+      'Je speelt mee in de LOL CUP 2027',
+      'Dag ' || p.first_name || E',\n\nJe kapitein heeft je ingeschreven bij ' || new.name ||
+      ' voor de LOL CUP 2027, de petanque-stratencompetitie van Wichelen.' ||
+      E'\n\nActiveer je account via https://liven81.github.io/lol-a-boules/#mijn' ||
+      E'\nMaak een account met dit e-mailadres en kies zelf een wachtwoord. ' ||
+      'Daarna zie je je ploeg, kan je je beschikbaarheid doorgeven en scores ingeven.' ||
+      E'\n\nTot op het plein!',
+      'invite'
+    from public.players p
+    join public.player_contacts c on c.player_id = p.id
+    where p.team_id = new.id and c.invite_sent_at is null;
+    update public.player_contacts c set invite_sent_at = now()
+    from public.players p
+    where p.id = c.player_id and p.team_id = new.id and c.invite_sent_at is null;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists teams_invites on public.teams;
+create trigger teams_invites after update of status on public.teams
+  for each row execute function public.queue_lol_cup_invites();
