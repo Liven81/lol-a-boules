@@ -3209,6 +3209,21 @@ async function laadBeschikbaarheid() {
         inhoud.innerHTML = '<p class="muted">De kalender is nog niet geactiveerd. De beheerder moet eerst de laatste SQL uitvoeren in Supabase.</p>';
         return;
     }
+    const { data: wedstrijden } = await supabaseClient.from("matches")
+        .select("home_team_id, away_team_id, scheduled_at, status")
+        .or(teamIds.map(id => `home_team_id.eq.${id},away_team_id.eq.${id}`).join(","))
+        .gte("scheduled_at", maandStart.toISOString()).lt("scheduled_at", maandEinde.toISOString());
+    const wedstrijdPerDag = new Map();
+    (wedstrijden || []).forEach(w => {
+        const dt = new Date(w.scheduled_at);
+        const sleutel = iso(dt);
+        const uur = dt.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Brussels" });
+        [w.home_team_id, w.away_team_id].forEach(tid => {
+            if (!teamIds.includes(tid)) return;
+            if (!wedstrijdPerDag.has(tid)) wedstrijdPerDag.set(tid, new Map());
+            wedstrijdPerDag.get(tid).set(sleutel, uur);
+        });
+    });
     beschikbaarheidData = new Map(teamIds.map(id => [id, new Map()]));
     (rijen || []).forEach(r => {
         const perDag = beschikbaarheidData.get(r.team_id);
@@ -3239,13 +3254,13 @@ async function laadBeschikbaarheid() {
             const misschien = entries.filter(e => e.status === "misschien").length;
             const eigen = entries.find(e => e.player_id === mijnId)?.status || "";
             const verleden = dag < vandaag;
+            const wedstrijdUur = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
             if (kan >= 3 && !verleden) beste.push(dag);
-            cellen += `<button type="button" class="beschik-dag ${eigen.replace("_","-")} ${kan >= 3 ? "genoeg" : ""} ${verleden ? "verleden" : ""}"
-                data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}" data-beschik-status="${eigen}" ${verleden ? "disabled" : ""}
-                title="${d} ${maandNaam}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}">
+            cellen += `<span class="beschik-dag ${kan >= 3 ? "genoeg" : (kan + misschien >= 3 ? "bijna" : "")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""}"
+                title="${d} ${maandNaam}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">
                 <span class="beschik-datum">${d}</span>
-                <span class="beschik-aantal">${kan ? kan + " ✓" : ""}${misschien ? " " + misschien + " ?" : ""}</span>
-            </button>`;
+                <span class="beschik-aantal">${wedstrijdUur ? "🏆 " + wedstrijdUur : (kan ? kan + " ✓" : "") + (misschien ? " " + misschien + " ?" : "")}</span>
+            </span>`;
         }
         const besteTekst = beste.length
             ? `<p class="muted">In ${maandNaam} minstens 3 spelers op: <strong>${beste.slice(0,8).map(d =>
@@ -3261,11 +3276,13 @@ async function laadBeschikbaarheid() {
                     .find(e => e.player_id === lid.id)?.status || "";
                 const verleden = dag < vandaag;
                 const eigen = lid.id === mijnId;
+                const wedstrijdUur = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
+                const label = wedstrijdUur ? `${d}<small>🏆${wedstrijdUur}</small>` : `${d}`;
                 rij += eigen && !verleden
-                    ? `<button type="button" class="lid-dag ${status.replace("_","-")}"
+                    ? `<button type="button" class="lid-dag ${status.replace("_","-")} ${wedstrijdUur ? "wedstrijd" : ""}"
                         data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}"
-                        data-beschik-status="${status}" title="${d} ${maandNaam} — tik om te wisselen">${d}</button>`
-                    : `<span class="lid-dag ${status.replace("_","-")} ${verleden ? "verleden" : ""}" title="${d} ${maandNaam}">${d}</span>`;
+                        data-beschik-status="${status}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""} — tik om te wisselen">${label}</button>`
+                    : `<span class="lid-dag ${status.replace("_","-")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">${label}</span>`;
             }
             return `<div class="lid-rij">
                 <span class="lid-naam">${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}${lid.id === mijnId ? " — jij" : ""}</span>
