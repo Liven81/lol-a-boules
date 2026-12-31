@@ -12,9 +12,9 @@ matches: ["Wedstrijdbeheer", "Plan en beheer de wedstrijden."],
 locaties: ["Onze speellocaties", "Ontdek onze pleinen en ontmoetingsplaatsen."],
 locatie2: ["Speelpleinen van Wichelen", "Ontdek onze pleinen en ontmoetingsplaatsen."],
 teams: ["De teams", "Leer de deelnemende teams kennen."],
-inschrijven: ["Ploeg inschrijven", "Doe mee aan LOL CUP 2027."],
-rules: ["Spelregels LOL CUP 2027", "Alle afspraken voor een eerlijke en sportieve competitie."],
-mijn: ["Mijn LOL CUP", "Scores, meldingen en toeschouwers."]
+inschrijven: ["Ploeg inschrijven", "Doe mee aan Jeu de LOL 2027."],
+rules: ["Spelregels Jeu de LOL 2027", "Alle afspraken voor een eerlijke en sportieve competitie."],
+mijn: ["Mijn Jeu de LOL", "Scores, meldingen en toeschouwers."]
 };
 
 
@@ -964,7 +964,7 @@ document.getElementById("wedstrijd-form")?.addEventListener(
 
             if (!heeftToegang) {
                 throw new Error(
-                    "Je moet ingelogd zijn als LOL CUP-beheerder om wedstrijden te plannen."
+                    "Je moet ingelogd zijn als Jeu de LOL-beheerder om wedstrijden te plannen."
                 );
             }
 
@@ -1108,14 +1108,14 @@ loginFormulier.addEventListener("submit", async (event) => {
         loginVenster.classList.add("hidden");
         loginFormulier.reset();
 
-        alert("Welkom! Je bent ingelogd als LOL CUP-beheerder.");
+        alert("Welkom! Je bent ingelogd als Jeu de LOL-beheerder.");
 
     } catch (error) {
         console.error("Inloggen mislukt:", error);
 
         if (error.message === "GEEN_BEHEERDERSRECHTEN") {
             loginMelding.textContent =
-                "Je account heeft geen beheerdersrechten voor LOL CUP.";
+                "Je account heeft geen beheerdersrechten voor Jeu de LOL.";
         } else {
             loginMelding.textContent =
                 "Inloggen mislukt. Controleer je e-mailadres en wachtwoord.";
@@ -1132,7 +1132,7 @@ laadWedstrijdkalender();
 showView("overview");
 
 // ========================================
-// Mijn LOL CUP: account, meldingen, scores, toeschouwers
+// Mijn Jeu de LOL: account, meldingen, scores, toeschouwers
 // ========================================
 //
 // Scoreflow: de kapitein van de uitdagende ploeg (thuisploeg, of
@@ -2051,7 +2051,7 @@ laadMijnStatus();
 // Echte flow (na Supabase-activatie, zie supabase/INSTALLATIE.md):
 // 1. Ploeg inschrijven (Teams) -> register_lol_cup_team, status
 //    "pending" tot de beheerder goedkeurt in Wedstrijdbeheer.
-// 2. Kapitein plant zelf een wedstrijd (Mijn LOL CUP) ->
+// 2. Kapitein plant zelf een wedstrijd (Mijn Jeu de LOL) ->
 //    captain_plan_lol_cup_match, met automatische pleintoewijzing
 //    en push naar toeschouwers.
 // 3. Score ingeven/bevestigen zoals hierboven; alleen bevestigde
@@ -2561,10 +2561,10 @@ async function laadInschrijfStatus() {
         : null;
     if (banner) {
         if (inst.planning_open) {
-            banner.textContent = "De inschrijvingen zijn afgesloten. Kapiteins kunnen nu wedstrijden inplannen via Mijn LOL CUP.";
+            banner.textContent = "De inschrijvingen zijn afgesloten. Kapiteins kunnen nu wedstrijden inplannen via Mijn Jeu de LOL.";
             banner.classList.remove("hidden");
         } else if (inschrijvingenGesloten(inst)) {
-            banner.textContent = "De inschrijvingen voor LOL CUP 2027 zijn afgesloten.";
+            banner.textContent = "De inschrijvingen voor Jeu de LOL 2027 zijn afgesloten.";
             banner.classList.remove("hidden");
         } else if (deadlineTekst) {
             const dagen = Math.ceil((new Date(inst.registration_deadline) - new Date()) / 86400000);
@@ -2584,8 +2584,8 @@ async function laadInschrijfStatus() {
         "hidden", inschrijvingenGesloten(inst));
     if (inschrijvingenGesloten(inst)) {
         balk.textContent = inst.planning_open
-            ? "De inschrijvingen zijn afgesloten. Kapiteins kunnen nu wedstrijden inplannen via Mijn LOL CUP."
-            : "De inschrijvingen voor LOL CUP 2027 zijn afgesloten.";
+            ? "De inschrijvingen zijn afgesloten. Kapiteins kunnen nu wedstrijden inplannen via Mijn Jeu de LOL."
+            : "De inschrijvingen voor Jeu de LOL 2027 zijn afgesloten.";
         balk.classList.remove("hidden");
         kaart?.classList.add("hidden");
     } else if (inst.registration_deadline) {
@@ -3476,13 +3476,13 @@ document.getElementById("algemene-kalender")?.addEventListener("click", (event) 
 
 const HULP_VRAGEN = [
   ["Hoe schrijf ik mijn ploeg in?", "De kapitein maakt eerst een account aan via de Inloggen-knop bovenaan. Daarna vult hij op de pagina Inschrijven de ploeg in: 3 tot 6 deelnemers met naam, e-mailadres en optioneel gsmnummer. Na goedkeuring door de organisatie krijgen alle leden een uitnodiging om hun account te activeren. Inschrijven is gratis."],
-  ["Hoe activeer ik mijn account?", "Maak een account aan met exact het e-mailadres dat je kapitein heeft opgegeven en kies zelf een wachtwoord. Je wordt automatisch aan je ploeg gekoppeld en ziet alles in Mijn LOL CUP."],
+  ["Hoe activeer ik mijn account?", "Maak een account aan met exact het e-mailadres dat je kapitein heeft opgegeven en kies zelf een wachtwoord. Je wordt automatisch aan je ploeg gekoppeld en ziet alles in Mijn Jeu de LOL."],
   ["Wachtwoord vergeten?", "Klik bovenaan op Inloggen en dan op Wachtwoord vergeten. Je krijgt een mail om een nieuw wachtwoord te kiezen."],
-  ["Hoe geef ik mijn beschikbaarheid door?", "Log in en ga naar Mijn LOL CUP, onder Wanneer kan mijn ploeg. Tik in je eigen rij op een dag: groen is kan, geel is misschien, rood is kan niet. Vul je agenda vóór het begin van elke maand in en hou hem actueel."],
-  ["Ik kan toch niet op een wedstrijddag", "Pas je beschikbaarheid aan in Mijn LOL CUP. Je kapitein krijgt automatisch een melding, maar verwittig hem ook zelf zo snel mogelijk zodat er een reserve geregeld kan worden."],
+  ["Hoe geef ik mijn beschikbaarheid door?", "Log in en ga naar Mijn Jeu de LOL, onder Wanneer kan mijn ploeg. Tik in je eigen rij op een dag: groen is kan, geel is misschien, rood is kan niet. Vul je agenda vóór het begin van elke maand in en hou hem actueel."],
+  ["Ik kan toch niet op een wedstrijddag", "Pas je beschikbaarheid aan in Mijn Jeu de LOL. Je kapitein krijgt automatisch een melding, maar verwittig hem ook zelf zo snel mogelijk zodat er een reserve geregeld kan worden."],
   ["Hoe wordt een wedstrijd gepland?", "Alleen kapiteins plannen, zodra de inschrijvingen afgesloten zijn. De app stelt datums voor waarop beide ploegen compleet zijn. Je krijgt een melding zodra een wedstrijd van je ploeg gepland is."],
-  ["Hoe geef ik de score in?", "Na de wedstrijd geeft een deelnemer van de uitdagende ploeg de setstanden in via Mijn LOL CUP. Een deelnemer van de andere ploeg bevestigt of betwist. Er worden altijd 3 sets gespeeld, elke set tot 13, en alle setstanden worden ingegeven."],
-  ["Hoe zet ik de app op mijn gsm?", "Open de site in je browser, tik op Delen en kies Zet op beginscherm. Open de app daarna via dat icoon en zet meldingen aan in Mijn LOL CUP."],
+  ["Hoe geef ik de score in?", "Na de wedstrijd geeft een deelnemer van de uitdagende ploeg de setstanden in via Mijn Jeu de LOL. Een deelnemer van de andere ploeg bevestigt of betwist. Er worden altijd 3 sets gespeeld, elke set tot 13, en alle setstanden worden ingegeven."],
+  ["Hoe zet ik de app op mijn gsm?", "Open de site in je browser, tik op Delen en kies Zet op beginscherm. Open de app daarna via dat icoon en zet meldingen aan in Mijn Jeu de LOL."],
   ["Mag een invaller meespelen?", "Dat beslist de organisatie. Vraag het via het formulier hieronder of aan je kapitein."]
 ];
 function tekenHulp() {
