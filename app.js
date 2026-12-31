@@ -3310,7 +3310,7 @@ async function laadBeschikbaarheid() {
             const sleutel = iso(dag);
             const entries = perDag.get(sleutel) || [];
             let kan = 0, misschien = 0, besteSlot = null;
-            [8,10,12,14,16,18,20].forEach(slot => {
+            [8,9,10,11,12,13,14,15,16,17,18,19,20].forEach(slot => {
                 const k = entries.filter(e => e.slot === slot && e.status === "kan").length;
                 const m = entries.filter(e => e.slot === slot && e.status === "misschien").length;
                 if (k > kan || (k === kan && m > misschien)) { kan = k; misschien = m; besteSlot = slot; }
@@ -3387,7 +3387,7 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
         const entries = (beschikbaarheidData.get(knop.dataset.beschikTeam)?.get(dag) || [])
             .filter(e => e.player_id === mijnSpelerIds.get(knop.dataset.beschikTeam));
         paneel.innerHTML = `<p><strong>${dag}</strong> — tik per tijdslot: kan → misschien → kan niet</p>
-            <div class="wedstrijd-acties">${[8,10,12,14,16,18,20].map(slot => {
+            <div class="wedstrijd-acties">${[8,9,10,11,12,13,14,15,16,17,18,19,20].map(slot => {
                 const st = entries.find(e => e.slot === slot)?.status || "";
                 const kleur = st === "kan" ? "background:#d9f2e2" : st === "misschien" ? "background:#fff3cd" : st === "kan_niet" ? "background:#fbe3e3" : "";
                 return `<button type="button" class="btn secondary klein" style="${kleur}" data-slot="${slot}"
