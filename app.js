@@ -3553,3 +3553,16 @@ if (new URLSearchParams(location.search).has("kiosk")) {
         document.addEventListener(ev, herstart, { passive: true }));
     herstart();
 }
+
+
+document.addEventListener("click", (event) => {
+    const knop = event.target.closest("[data-inschrijf-tab]");
+    if (!knop) return;
+    const solo = knop.dataset.inschrijfTab === "solo";
+    document.getElementById("inschrijf-form").classList.toggle("hidden", solo);
+    document.getElementById("solo-form").classList.toggle("hidden", !solo);
+    document.querySelectorAll("[data-inschrijf-tab]").forEach(b => {
+        b.classList.toggle("primary", b === knop);
+        b.classList.toggle("secondary", b !== knop);
+    });
+});
