@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LOL CUP">
-<link rel="stylesheet" href="style.css?v=94">
+<link rel="stylesheet" href="style.css?v=95">
   
 </head>
   
@@ -327,7 +327,7 @@
 
     <div class="mijn-kaart inschrijf-kaart" id="inschrijf-kaart">
       <h3>Ploeg inschrijven</h3>
-      <p class="muted">Schrijf je ploeg in met 3 tot 6 deelnemers en duid één kapitein aan. De organisatie keurt de inschrijving goed; daarna verschijnt je ploeg hierboven en kan de kapitein wedstrijden plannen en scores verwerken.</p>
+      <p class="muted">Schrijf je vriendengroep in met 3 tot 6 deelnemers (minimum 2 LOL'ers) en duid één kapitein aan. Inleg: €10 per ploeg. De organisatie keurt de inschrijving goed; daarna verschijnt je ploeg hierboven en kan de kapitein wedstrijden plannen en scores verwerken.</p>
       <form id="inschrijf-form" novalidate>
         <div class="formulier-grid">
           <div class="form-veld">
@@ -346,6 +346,18 @@
         </div>
         <p id="inschrijf-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
         <button type="submit" class="btn primary" id="inschrijf-knop">Ploeg inschrijven</button>
+      </form>
+      <form id="solo-form" novalidate>
+        <h3>Alleen inschrijven</h3>
+        <p class="muted">Geen ploeg? Ook van buiten de gemeente ben je welkom. Schrijf je alleen in, dan zoekt de organisatie een ploeg voor je.</p>
+        <div class="formulier-grid">
+          <div class="form-veld"><label>Voornaam<input type="text" name="voornaam" required maxlength="40"></label></div>
+          <div class="form-veld"><label>Achternaam<input type="text" name="achternaam" required maxlength="60"></label></div>
+          <div class="form-veld"><label>E-mailadres<input type="email" name="email" required maxlength="120"></label></div>
+          <div class="form-veld"><label>Gsmnummer (optioneel)<input type="tel" name="gsm" maxlength="20"></label></div>
+        </div>
+        <p id="solo-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
+        <button type="submit" class="btn secondary">Alleen inschrijven</button>
       </form>
     </div>
   </section>
@@ -549,7 +561,7 @@
         <ul>
             <li><strong>Spelvorm:</strong> triplette, dus 3 tegen 3.</li>
             <li><strong>Aantal boules:</strong> elk team beschikt over 6 boules, 2 per speler.</li>
-            <li><strong>Winst:</strong> best-of-3. Een wedstrijd bestaat uit maximaal 3 sets; wie eerst 2 sets wint, wint de wedstrijd. Elke set gaat tot 13 punten.</li>
+            <li><strong>Winst:</strong> er worden altijd 3 sets gespeeld, elke set tot 13 punten. Wie de meeste sets wint, wint de wedstrijd. Alle 3 de setstanden worden ingegeven.</li>
         </ul>
     </article>
 
@@ -727,7 +739,7 @@
       <span>LOL CUP 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">LOL CUP appversie v94</p>
+    <p class="muted app-versie">LOL CUP appversie v95</p>
 
   </div>
 
@@ -798,7 +810,7 @@
 
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=94"></script>
+  <script src="app.js?v=95"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
