@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu de LOL — inschrijven</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+  body { margin: 0; background: #123524; color: #fff; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 2rem; text-align: center; }
+  h1 { font-size: clamp(2.5rem, 8vw, 5rem); margin: 0; }
+  .sub { font-size: clamp(1.2rem, 3vw, 1.8rem); opacity: .9; margin: .5rem 0 2.5rem; }
+  .knoppen { display: grid; gap: 1.2rem; width: min(34rem, 100%); }
+  a.knop { display: block; padding: 1.6rem; border-radius: 18px; font-size: 1.7rem;
+    font-weight: 700; text-decoration: none; color: #123524; background: #ffd23f; }
+  a.knop.twee { background: #fff; }
+  a.knop.drie { background: transparent; color: #fff; border: 3px solid #fff; }
+  .voet { margin-top: 2.5rem; font-size: 1.1rem; opacity: .85; }
+</style>
+</head>
+<body>
+  <h1>🏆 Jeu de LOL</h1>
+  <p class="sub">Petanquecompetitie Wichelen · vriendengroepen van 3 tot 6 · inleg €10 per ploeg</p>
+  <div class="knoppen">
+    <a class="knop" href="./#inschrijven">Schrijf je ploeg in</a>
+    <a class="knop twee" href="./#inschrijven">Alleen inschrijven</a>
+    <a class="knop drie" href="./#rules">Hoe werkt het?</a>
+  </div>
+  <p class="voet">Altijd 3 sets · heen- en terugrondes · beker op het einde</p>
+</body>
+</html>
