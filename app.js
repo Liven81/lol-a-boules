@@ -3453,7 +3453,7 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
             slot: Number(knop.dataset.slot), status: nieuw });
         perDagMap.set(knop.dataset.beschikDag, dagEntries);
         const tegel = document.querySelector(
-            `[data-beschik-team="${knop.dataset.beschikTeam}"][data-beschik-dag="${knop.dataset.beschikDag}"]:not([data-slot])`);
+            `button.lid-dag[data-beschik-team="${knop.dataset.beschikTeam}"][data-beschik-dag="${knop.dataset.beschikDag}"]`);
         if (tegel) tegel.style.cssText = dagBalk(dagEntries.filter(
             e => e.player_id === mijnSpelerIds.get(knop.dataset.beschikTeam)));
     }
