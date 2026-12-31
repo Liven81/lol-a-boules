@@ -3541,3 +3541,15 @@ document.addEventListener("submit", async (event) => {
         : "Bedankt! De organisatie zoekt een ploeg voor je en neemt contact op.";
     if (!error) event.target.reset();
 });
+
+
+if (new URLSearchParams(location.search).has("kiosk")) {
+    let kioskTimer;
+    const herstart = () => {
+        clearTimeout(kioskTimer);
+        kioskTimer = setTimeout(() => { location.href = "kiosk.html"; }, 90000);
+    };
+    ["click", "keydown", "touchstart"].forEach(ev =>
+        document.addEventListener(ev, herstart, { passive: true }));
+    herstart();
+}
