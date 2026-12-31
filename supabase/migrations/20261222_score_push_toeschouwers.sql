@@ -1955,3 +1955,33 @@ begin
 end; $$;
 grant execute on function public.set_lol_cup_availability_slot(uuid, date, int, text)
   to authenticated;
+
+-- Opmerking bij beschikbaarheid per dag
+create table if not exists public.availability_notes (
+  player_id uuid not null references public.players(id) on delete cascade,
+  team_id uuid not null references public.teams(id) on delete cascade,
+  day date not null, note text not null,
+  primary key (player_id, day)
+);
+alter table public.availability_notes enable row level security;
+drop policy if exists avail_notes_select on public.availability_notes;
+create policy avail_notes_select on public.availability_notes for select
+  using (public.is_member_of(team_id) or public.is_lol_cup_admin());
+grant select on public.availability_notes to authenticated;
+create or replace function public.set_availability_note(
+  p_team_id uuid, p_day date, p_note text
+) returns void language plpgsql security definer set search_path = public as $$
+declare v_player uuid;
+begin
+  select id into v_player from public.players
+   where user_id = auth.uid() and team_id = p_team_id limit 1;
+  if v_player is null then raise exception 'Je bent geen deelnemer van deze ploeg.'; end if;
+  if coalesce(trim(p_note), '') = '' then
+    delete from public.availability_notes where player_id = v_player and day = p_day;
+  else
+    insert into public.availability_notes (player_id, team_id, day, note)
+    values (v_player, p_team_id, p_day, left(trim(p_note), 120))
+    on conflict (player_id, day) do update set note = excluded.note;
+  end if;
+end; $$;
+grant execute on function public.set_availability_note(uuid, date, text) to authenticated;
