@@ -1597,7 +1597,7 @@ async function laadKapiteinTaken() {
         return `<div class="wedstrijd-kaart">
             <div class="wedstrijd-kaart-kop"><span>${titel}</span>
             <span class="status-chip open">${w.score_status === "disputed" ? "Betwist, opnieuw ingeven" : "Score ingeven"}</span></div>
-            <p class="muted">${datum} · Best-of-3: wie eerst 2 sets wint, elke set tot 13.</p>
+            <p class="muted">${datum} · Altijd 3 sets, elke set tot 13. Alle setstanden worden ingegeven.</p>
             <form class="plan-formulier" data-taak-score="${w.id}" novalidate>
                 ${setVeldenHtml(naam(w.home_team_id), naam(w.away_team_id))}
                 <button type="button" class="btn primary klein" data-taak-ingeeef>Score ingeven</button>
@@ -1799,11 +1799,10 @@ function leesSets(formulier) {
         sets.push([Number(t), Number(u)]);
     }
     const geldigeSet = ([t,u]) => (t === 13 && u >= 0 && u <= 12) || (u === 13 && t >= 0 && t <= 12);
-    if (sets.length < 2 || sets.length > 3 || !sets.every(geldigeSet)) return null;
+    if (sets.length !== 3 || !sets.every(geldigeSet)) return null;
     const thuisSets = sets.filter(([t]) => t === 13).length;
     const uitSets = sets.length - thuisSets;
-    if (Math.max(thuisSets, uitSets) !== 2) return null;
-    if (sets.length === 3 && Math.min(thuisSets, uitSets) !== 1) return null;
+    if (Math.max(thuisSets, uitSets) < 2) return null;
     return sets;
 }
 
@@ -1811,7 +1810,7 @@ function scoreFormulier(id, item) {
     return `<form class="score-formulier" data-score-form="${id}">
         ${setVeldenHtml(item.thuisNaam, item.uitNaam)}
         <button type="submit" class="btn primary klein">Score ingeven</button>
-        <span class="muted">Best-of-3: wie eerst 2 sets wint. Elke set tot 13, derde set alleen bij 1-1.</span>
+        <span class="muted">Er worden altijd 3 sets gespeeld. Geef alle 3 de setstanden in, elke set tot 13.</span>
     </form>`;
 }
 
@@ -2087,11 +2086,11 @@ async function laadKlassement() {
         }
         const { data: wedstrijden, error: wedstrijdFout } = await supabaseClient
             .from("matches")
-            .select("home_team_id, away_team_id, home_score, away_score, score_status")
+            .select("home_team_id, away_team_id, home_score, away_score, score_status, set_scores")
             .eq("competition_id", competitie.id)
             .eq("score_status", "confirmed");
         const rijen = new Map(teams.map(team => [team.id, {
-            naam: team.name, gespeeld: 0, gewonnen: 0, verloren: 0, voor: 0, tegen: 0
+            naam: team.name, gespeeld: 0, gewonnen: 0, verloren: 0, setsVoor: 0, setsTegen: 0, voor: 0, tegen: 0
         }]));
         if (!wedstrijdFout) {
             (wedstrijden || []).forEach(w => {
@@ -2099,14 +2098,18 @@ async function laadKlassement() {
                 const uit = rijen.get(w.away_team_id);
                 if (!thuis || !uit || w.home_score === null || w.away_score === null) return;
                 thuis.gespeeld++; uit.gespeeld++;
-                thuis.voor += w.home_score; thuis.tegen += w.away_score;
-                uit.voor += w.away_score; uit.tegen += w.home_score;
+                thuis.setsVoor += w.home_score; thuis.setsTegen += w.away_score;
+                uit.setsVoor += w.away_score; uit.setsTegen += w.home_score;
+                (w.set_scores || []).forEach(([t, u]) => {
+                    thuis.voor += t; thuis.tegen += u; uit.voor += u; uit.tegen += t;
+                });
                 if (w.home_score > w.away_score) { thuis.gewonnen++; uit.verloren++; }
                 else { uit.gewonnen++; thuis.verloren++; }
             });
         }
         const gesorteerd = [...rijen.values()].sort((a, b) =>
             b.gewonnen - a.gewonnen ||
+            b.setsVoor - a.setsVoor ||
             (b.voor - b.tegen) - (a.voor - a.tegen) ||
             b.voor - a.voor ||
             a.naam.localeCompare(b.naam, "nl"));
@@ -2116,13 +2119,13 @@ async function laadKlassement() {
             <table class="klassement-tabel">
                 <thead><tr>
                     <th>#</th><th>Ploeg</th><th>Gespeeld</th><th>Gewonnen</th>
-                    <th>Verloren</th><th>Punten voor</th><th>Punten tegen</th><th>Saldo</th>
+                    <th>Verloren</th><th>Sets gewonnen</th><th>Punten voor</th><th>Punten tegen</th><th>Puntensaldo</th>
                 </tr></thead>
                 <tbody>
                 ${gesorteerd.map((rij, index) => `<tr>
                     <td>${index + 1}</td>
                     <td><strong>${escapeHtml(rij.naam)}</strong></td>
-                    <td>${rij.gespeeld}</td><td>${rij.gewonnen}</td><td>${rij.verloren}</td>
+                    <td>${rij.gespeeld}</td><td>${rij.gewonnen}</td><td>${rij.verloren}</td><td>${rij.setsVoor}</td>
                     <td>${rij.voor}</td><td>${rij.tegen}</td>
                     <td>${rij.voor - rij.tegen > 0 ? "+" : ""}${rij.voor - rij.tegen}</td>
                 </tr>`).join("")}
@@ -2949,6 +2952,7 @@ async function laadMogelijkeWedstrijden() {
                     <label>Datum<input type="date" name="datum" value="${morgen}" required></label>
                     <label>Uur<select name="uur">${uurOpties.join("")}</select></label>
                     <label>Locatie<select name="locatie">${locatieOpties}</select></label>
+                    <label>Alternatieve locatie<select name="altlocatie"><option value="">Geen</option>${locatieOpties}</select></label>
                     <button type="button" class="btn primary klein" data-plan-knop>Voorstellen</button>
                 </form>
                 <p class="wedstrijd-melding hidden" data-plan-melding aria-live="polite"></p>
@@ -3008,11 +3012,12 @@ async function laadMogelijkeWedstrijden() {
             knop.disabled = true;
             knop.textContent = "Bezig met plannen...";
             try {
-                const { error } = await supabaseClient.rpc("captain_plan_lol_cup_match", {
+                const { error } = await supabaseClient.rpc("captain_plan_lol_cup_match_alt", {
                     p_challenger_team_id: formulier.dataset.eigen,
                     p_opponent_team_id: formulier.dataset.tegen,
                     p_scheduled_at: start.toISOString(),
-                    p_venue_id: locatie
+                    p_venue_id: locatie,
+                    p_alt_venue_id: gegevens.get("altlocatie") || null
                 });
                 if (error) throw error;
             } catch (fout) {
@@ -3113,19 +3118,21 @@ async function laadOverzicht() {
     const klassementHouder = document.getElementById("overzicht-klassement");
     if (klassementHouder) {
         const rijen = new Map(ploegen.map(p => [p.id,
-            { naam: p.name, gewonnen: 0, voor: 0, tegen: 0 }]));
+            { naam: p.name, gewonnen: 0, sets: 0, voor: 0, tegen: 0 }]));
         wedstrijden.filter(w => w.score_status === "confirmed").forEach(w => {
             const thuis = rijen.get(w.home_team_id), uit = rijen.get(w.away_team_id);
             if (!thuis || !uit) return;
-            thuis.voor += w.home_score; thuis.tegen += w.away_score;
-            uit.voor += w.away_score; uit.tegen += w.home_score;
+            thuis.sets += w.home_score; uit.sets += w.away_score;
+            (w.set_scores || []).forEach(([t, u]) => {
+                thuis.voor += t; thuis.tegen += u; uit.voor += u; uit.tegen += t;
+            });
             if (w.home_score > w.away_score) thuis.gewonnen++; else uit.gewonnen++;
         });
         const top = [...rijen.values()].sort((a, b) =>
-            b.gewonnen - a.gewonnen || (b.voor - b.tegen) - (a.voor - a.tegen)).slice(0, 5);
+            b.gewonnen - a.gewonnen || b.sets - a.sets || (b.voor - b.tegen) - (a.voor - a.tegen)).slice(0, 5);
         klassementHouder.innerHTML = top.length
             ? `<ol class="overzicht-lijst">${top.map(r =>
-                `<li><strong>${escapeHtml(r.naam)}</strong> <span class="muted">${r.gewonnen} gewonnen · saldo ${r.voor - r.tegen > 0 ? "+" : ""}${r.voor - r.tegen}</span></li>`).join("")}</ol>`
+                `<li><strong>${escapeHtml(r.naam)}</strong> <span class="muted">${r.gewonnen} gewonnen · ${r.sets} sets · puntensaldo ${r.voor - r.tegen > 0 ? "+" : ""}${r.voor - r.tegen}</span></li>`).join("")}</ol>`
             : '<p class="muted">Nog geen ploegen goedgekeurd.</p>';
     }
 
@@ -3474,7 +3481,7 @@ const HULP_VRAGEN = [
   ["Hoe geef ik mijn beschikbaarheid door?", "Log in en ga naar Mijn LOL CUP, onder Wanneer kan mijn ploeg. Tik in je eigen rij op een dag: groen is kan, geel is misschien, rood is kan niet. Vul je agenda vóór het begin van elke maand in en hou hem actueel."],
   ["Ik kan toch niet op een wedstrijddag", "Pas je beschikbaarheid aan in Mijn LOL CUP. Je kapitein krijgt automatisch een melding, maar verwittig hem ook zelf zo snel mogelijk zodat er een reserve geregeld kan worden."],
   ["Hoe wordt een wedstrijd gepland?", "Alleen kapiteins plannen, zodra de inschrijvingen afgesloten zijn. De app stelt datums voor waarop beide ploegen compleet zijn. Je krijgt een melding zodra een wedstrijd van je ploeg gepland is."],
-  ["Hoe geef ik de score in?", "Na de wedstrijd geeft een deelnemer van de uitdagende ploeg de setstanden in via Mijn LOL CUP. Een deelnemer van de andere ploeg bevestigt of betwist. Best-of-3: wie eerst 2 sets wint, wint de wedstrijd; elke set tot 13."],
+  ["Hoe geef ik de score in?", "Na de wedstrijd geeft een deelnemer van de uitdagende ploeg de setstanden in via Mijn LOL CUP. Een deelnemer van de andere ploeg bevestigt of betwist. Er worden altijd 3 sets gespeeld, elke set tot 13, en alle setstanden worden ingegeven."],
   ["Hoe zet ik de app op mijn gsm?", "Open de site in je browser, tik op Delen en kies Zet op beginscherm. Open de app daarna via dat icoon en zet meldingen aan in Mijn LOL CUP."],
   ["Mag een invaller meespelen?", "Dat beslist de organisatie. Vraag het via het formulier hieronder of aan je kapitein."]
 ];
@@ -3514,4 +3521,23 @@ document.addEventListener("click", (event) => {
     if (event.target.closest("#hulp-sluit")) {
         document.getElementById("hulp-paneel")?.classList.add("hidden");
     }
+});
+
+
+document.addEventListener("submit", async (event) => {
+    if (event.target.id !== "solo-form") return;
+    event.preventDefault();
+    const gegevens = new FormData(event.target);
+    const melding = document.getElementById("solo-melding");
+    const { error } = await supabaseClient.from("solo_registrations").insert({
+        first_name: String(gegevens.get("voornaam") || "").trim(),
+        last_name: String(gegevens.get("achternaam") || "").trim(),
+        email: String(gegevens.get("email") || "").trim(),
+        phone: String(gegevens.get("gsm") || "").trim() || null
+    });
+    melding.classList.remove("hidden");
+    melding.textContent = error
+        ? "Inschrijven mislukt: " + error.message
+        : "Bedankt! De organisatie zoekt een ploeg voor je en neemt contact op.";
+    if (!error) event.target.reset();
 });
