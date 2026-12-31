@@ -3346,7 +3346,7 @@ async function laadBeschikbaarheid() {
                 const wedstrijdUur = wedstrijdInfoDag?.uur;
                 const label = wedstrijdUur ? `${d}<small>🏆${wedstrijdUur}</small>` : `${d}`;
                 const stops = eigenEntries.map(e => {
-                    const kleur = e.status === "kan" ? "#7ed491" : e.status === "misschien" ? "#ffd23f" : "#f2a3a3";
+                    const kleur = e.status === "kan" ? "#7ed491" : e.status === "misschien" ? "#f5b301" : "#e57373";
                     return `${kleur} ${e.slot/24*100}% ${(e.slot+2)/24*100}%`;
                 });
                 const balk = stops.length
