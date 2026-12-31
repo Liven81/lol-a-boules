@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Jeu de LOL">
-<link rel="stylesheet" href="style.css?v=99">
+<link rel="stylesheet" href="style.css?v=100">
   
 </head>
   
@@ -30,7 +30,7 @@
       <a class="brand" href="./" aria-label="Jeu de LOL - home">
         <img
           class="brand-logo"
-          src="images/logo.png?v=99"
+          src="images/logo.png?v=100"
           alt="Jeu de LOL - Van straat tot plein, samen moet het LOL zijn!"
         >
 
@@ -319,8 +319,13 @@
 
   <section id="inschrijvenView" class="panel hidden">
     <div class="heading" style="margin-top:0">
-      <h2>Ploeg inschrijven</h2>
-      <p>Doe mee aan Jeu de LOL 2027 met je straat of vriendengroep.</p>
+      <h2>Inschrijven</h2>
+      <p>Doe mee aan Jeu de LOL 2027 met je vriendengroep, of schrijf je alleen in.</p>
+      <p class="muted">Of er heen- en terugrondes gespeeld worden, wanneer het seizoen eindigt en of er een beker wordt gespeeld, hangt af van het aantal ingeschreven ploegen. Dat wordt na de inschrijvingen beslist.</p>
+      <div class="wedstrijd-acties" role="tablist">
+        <button type="button" class="btn primary klein" data-inschrijf-tab="ploeg">Ploeg inschrijven</button>
+        <button type="button" class="btn secondary klein" data-inschrijf-tab="solo">Alleen inschrijven</button>
+      </div>
     </div>
 
     <div id="inschrijf-status" class="notice hidden"></div>
@@ -347,7 +352,7 @@
         <p id="inschrijf-melding" class="wedstrijd-melding hidden" aria-live="polite"></p>
         <button type="submit" class="btn primary" id="inschrijf-knop">Ploeg inschrijven</button>
       </form>
-      <form id="solo-form" novalidate>
+      <form id="solo-form" class="hidden" novalidate>
         <h3>Alleen inschrijven</h3>
         <p class="muted">Geen ploeg? Ook van buiten de gemeente ben je welkom. Schrijf je alleen in, dan zoekt de organisatie een ploeg voor je.</p>
         <div class="formulier-grid">
@@ -739,7 +744,7 @@
       <span>Jeu de LOL 2027</span>
       <span>Van straat tot plein, samen moet het LOL zijn!</span>
     </footer>
-    <p class="muted app-versie">Jeu de LOL appversie v99</p>
+    <p class="muted app-versie">Jeu de LOL appversie v100</p>
 
   </div>
 
@@ -810,7 +815,7 @@
 
   <!-- SCRIPTS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=99"></script>
+  <script src="app.js?v=100"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
