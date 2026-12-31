@@ -1874,3 +1874,59 @@ begin
     execute def;
   end if;
 end $$;
+
+-- Vergadering 30 december 2026: altijd 3 sets spelen en ingeven.
+do $$
+declare def text;
+begin
+  select pg_get_functiondef(p.oid) into def from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname = 'submit_lol_cup_sets' limit 1;
+  def := replace(def, 'if v_aantal not in (2, 3) then', 'if v_aantal <> 3 then');
+  def := replace(def, 'raise exception ''Best-of-3: geef 2 of 3 sets in.'';',
+                      'raise exception ''Er worden altijd 3 sets gespeeld: geef alle 3 de sets in.'';');
+  def := replace(def, 'if greatest(v_thuis, v_uit) <> 2 then',
+                      'if greatest(v_thuis, v_uit) < 2 then');
+  def := replace(def, 'raise exception ''Best-of-3: de winnaar moet 2 sets winnen.'';',
+                      'raise exception ''De winnaar wint minstens 2 van de 3 sets.'';');
+  def := replace(def, 'if v_aantal = 3 and least(v_thuis, v_uit) <> 1 then
+    raise exception ''Bij 2-0 wordt geen derde set gespeeld.'';
+  end if;', '');
+  execute def;
+end $$;
+
+-- Alternatieve locatie bij een wedstrijdvoorstel
+alter table public.matches add column if not exists alt_venue_id uuid references public.venues(id);
+
+-- Alleenstaande inschrijvingen
+create table if not exists public.solo_registrations (
+  id uuid primary key default gen_random_uuid(),
+  first_name text not null, last_name text not null,
+  email text not null, phone text, note text,
+  placed_team_id uuid references public.teams(id),
+  created_at timestamptz not null default now()
+);
+alter table public.solo_registrations enable row level security;
+drop policy if exists solo_insert on public.solo_registrations;
+create policy solo_insert on public.solo_registrations for insert
+  with check (char_length(trim(first_name)) >= 2 and position('@' in email) > 0);
+drop policy if exists solo_admin on public.solo_registrations;
+create policy solo_admin on public.solo_registrations for all
+  using (public.is_lol_cup_admin()) with check (public.is_lol_cup_admin());
+grant insert on public.solo_registrations to anon, authenticated;
+grant select, update, delete on public.solo_registrations to authenticated;
+
+-- Alternatieve locatie meegeven bij voorstel
+create or replace function public.captain_plan_lol_cup_match_alt(
+  p_challenger_team_id uuid, p_opponent_team_id uuid,
+  p_scheduled_at timestamptz, p_venue_id uuid, p_alt_venue_id uuid
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare v_match uuid;
+begin
+  v_match := public.captain_plan_lol_cup_match(
+    p_challenger_team_id, p_opponent_team_id, p_scheduled_at, p_venue_id);
+  update public.matches set alt_venue_id = p_alt_venue_id where id = v_match;
+  return v_match;
+end; $$;
+grant execute on function public.captain_plan_lol_cup_match_alt(uuid, uuid, timestamptz, uuid, uuid)
+  to authenticated;
