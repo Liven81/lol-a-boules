@@ -3238,6 +3238,17 @@ laadLocaties2();
 // ---------- Beschikbaarheidskalender per ploeg ----------
 
 let beschikbaarheidData = new Map();
+function dagBalk(entries) {
+    if (!entries.length) return "";
+    const stops = ["#f4f4f4 0%"];
+    [...entries].sort((x, y) => x.slot - y.slot).forEach(e => {
+        const kleur = e.status === "kan" ? "#7ed491" : e.status === "misschien" ? "#f5b301" : "#e57373";
+        stops.push(`#f4f4f4 ${e.slot/24*100}%`, `${kleur} ${e.slot/24*100}%`,
+                   `${kleur} ${(e.slot+2)/24*100}%`, `#f4f4f4 ${(e.slot+2)/24*100}%`);
+    });
+    stops.push("#f4f4f4 100%");
+    return `background:linear-gradient(to right, ${stops.join(", ")})`;
+}
 let mijnSpelerIds = new Map();
 let beschikMaandOffset = 0;
 
@@ -3345,12 +3356,7 @@ async function laadBeschikbaarheid() {
                 const wedstrijdInfoDag = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
                 const wedstrijdUur = wedstrijdInfoDag?.uur;
                 const label = wedstrijdUur ? `${d}<small>🏆${wedstrijdUur}</small>` : `${d}`;
-                const stops = eigenEntries.map(e => {
-                    const kleur = e.status === "kan" ? "#7ed491" : e.status === "misschien" ? "#f5b301" : "#e57373";
-                    return `${kleur} ${e.slot/24*100}% ${(e.slot+2)/24*100}%`;
-                });
-                const balk = stops.length
-                    ? `background:linear-gradient(to right, #f4f4f4 0%, ${stops.join(", ")}, #f4f4f4 100%)` : "";
+                const balk = dagBalk(eigenEntries);
                 rij += eigen && !verleden
                     ? `<button type="button" style="${balk}" class="lid-dag ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
                         data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}"
@@ -3446,6 +3452,10 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
             team_id: knop.dataset.beschikTeam, day: knop.dataset.beschikDag,
             slot: Number(knop.dataset.slot), status: nieuw });
         perDagMap.set(knop.dataset.beschikDag, dagEntries);
+        const tegel = document.querySelector(
+            `[data-beschik-team="${knop.dataset.beschikTeam}"][data-beschik-dag="${knop.dataset.beschikDag}"]:not([data-slot])`);
+        if (tegel) tegel.style.cssText = dagBalk(dagEntries.filter(
+            e => e.player_id === mijnSpelerIds.get(knop.dataset.beschikTeam)));
     }
     knop.style.background = nieuw === "kan" ? "#d9f2e2"
         : nieuw === "misschien" ? "#fff3cd"
