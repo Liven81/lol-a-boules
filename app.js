@@ -2576,9 +2576,7 @@ async function laadInschrijfStatus() {
         }
     }
     document.querySelectorAll("[data-rondes-vermelding]").forEach(el => {
-        el.textContent = inst.rounds === 2
-            ? "🔁 Heen- en terugrondes: elke ploeg speelt twee keer tegen elke tegenstander, één keer thuis en één keer uit."
-            : "Enkele ronde: elke ploeg speelt één keer tegen elke tegenstander.";
+        el.textContent = "🔁 Of er heen- en terugrondes gespeeld worden, wanneer het seizoen eindigt en of er een beker wordt gespeeld, hangt af van het aantal ingeschreven ploegen.";
     });
     document.querySelector('nav [data-view="inschrijven"]')?.classList.toggle(
         "hidden", inschrijvingenGesloten(inst));
