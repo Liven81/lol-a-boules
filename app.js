@@ -3378,6 +3378,17 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
         await laadBeschikbaarheid();
         return;
     }
+    const noteKnop = event.target.closest("[data-note-bewaar]");
+    if (noteKnop) {
+        const veld = noteKnop.parentElement.querySelector("[data-note-veld]");
+        const { error } = await supabaseClient.rpc("set_availability_note", {
+            p_team_id: noteKnop.dataset.beschikTeam,
+            p_day: noteKnop.dataset.beschikDag,
+            p_note: veld.value
+        });
+        noteKnop.textContent = error ? "Mislukt: " + error.message : "Bewaard ✓";
+        return;
+    }
     const slotKnop = event.target.closest("[data-slot]");
     const knop = slotKnop || event.target.closest("[data-beschik-dag]");
     if (!knop) return;
@@ -3393,7 +3404,13 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
                 return `<button type="button" class="btn secondary klein" style="${kleur}" data-slot="${slot}"
                     data-beschik-team="${knop.dataset.beschikTeam}" data-beschik-dag="${dag}"
                     data-beschik-status="${st}">${slot}–${slot+2}u</button>`;
-            }).join("")}</div>`;
+            }).join("")}</div>
+            <div class="wedstrijd-acties" style="margin-top:.5rem">
+                <input type="text" maxlength="120" placeholder="Opmerking, bv. moet van Brussel komen, afhankelijk van de file"
+                    data-note-veld data-beschik-team="${knop.dataset.beschikTeam}" data-beschik-dag="${dag}" style="flex:1">
+                <button type="button" class="btn secondary klein" data-note-bewaar
+                    data-beschik-team="${knop.dataset.beschikTeam}" data-beschik-dag="${dag}">Opmerking bewaren</button>
+            </div>`;
         paneel.scrollIntoView({ behavior: "smooth", block: "nearest" });
         return;
     }
@@ -3412,8 +3429,12 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
         knop.disabled = false;
         return;
     }
+    knop.disabled = false;
+    knop.dataset.beschikStatus = nieuw;
+    knop.style.background = nieuw === "kan" ? "#d9f2e2"
+        : nieuw === "misschien" ? "#fff3cd"
+        : nieuw === "kan_niet" ? "#fbe3e3" : "";
     pokePushVerzender();
-    await laadBeschikbaarheid();
 });
 
 
