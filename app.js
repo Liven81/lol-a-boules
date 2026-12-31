@@ -3331,7 +3331,14 @@ async function laadBeschikbaarheid() {
             const wedstrijdInfoDag = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
             const wedstrijdUur = wedstrijdInfoDag?.uur;
             if (kan >= 3 && !verleden) beste.push(dag);
-            cellen += `<span class="beschik-dag ${kan >= 3 ? "genoeg" : (kan + misschien >= 3 ? "bijna" : "")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
+            const groepStops = [];
+            [8,9,10,11,12,13,14,15,16,17,18,19,20].forEach(slot => {
+                const k = entries.filter(e => e.slot === slot && e.status === "kan").length;
+                const m = entries.filter(e => e.slot === slot && e.status === "misschien").length;
+                const kleur = k >= 3 ? "#7ed491" : (k + m >= 3 ? "#f5b301" : k > 0 ? "#cdeeda" : null);
+                if (kleur) groepStops.push({ slot, status: k >= 3 ? "kan" : "misschien" });
+            });
+            cellen += `<span style="${dagBalk(groepStops)}" class="beschik-dag ${kan >= 3 ? "genoeg" : (kan + misschien >= 3 ? "bijna" : "")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
                 title="${d} ${maandNaam}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">
                 <span class="beschik-datum">${d}</span>
                 <span class="beschik-aantal">${wedstrijdUur ? "🏆 " + wedstrijdUur : (kan ? besteSlot + "u " + kan + " ✓" : "") + (misschien ? " " + misschien + " ?" : "")}</span>
