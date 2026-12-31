@@ -3262,7 +3262,7 @@ async function laadBeschikbaarheid() {
         .in("team_id", teamIds).eq("is_active", true)
         .order("is_captain", { ascending: false });
     const { data: rijen, error } = await supabaseClient.from("player_availability")
-        .select("player_id, team_id, day, status")
+        .select("player_id, team_id, day, slot, status")
         .in("team_id", teamIds).gte("day", iso(maandStart)).lt("day", iso(maandEinde));
     if (error) {
         inhoud.innerHTML = '<p class="muted">De kalender is nog niet geactiveerd. De beheerder moet eerst de laatste SQL uitvoeren in Supabase.</p>';
@@ -3309,8 +3309,12 @@ async function laadBeschikbaarheid() {
             const dag = new Date(maandStart.getFullYear(), maandStart.getMonth(), d);
             const sleutel = iso(dag);
             const entries = perDag.get(sleutel) || [];
-            const kan = entries.filter(e => e.status === "kan").length;
-            const misschien = entries.filter(e => e.status === "misschien").length;
+            let kan = 0, misschien = 0, besteSlot = null;
+            [8,10,12,14,16,18,20].forEach(slot => {
+                const k = entries.filter(e => e.slot === slot && e.status === "kan").length;
+                const m = entries.filter(e => e.slot === slot && e.status === "misschien").length;
+                if (k > kan || (k === kan && m > misschien)) { kan = k; misschien = m; besteSlot = slot; }
+            });
             const eigen = entries.find(e => e.player_id === mijnId)?.status || "";
             const verleden = dag < vandaag;
             const wedstrijdInfoDag = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
@@ -3319,7 +3323,7 @@ async function laadBeschikbaarheid() {
             cellen += `<span class="beschik-dag ${kan >= 3 ? "genoeg" : (kan + misschien >= 3 ? "bijna" : "")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
                 title="${d} ${maandNaam}: ${kan} kunnen${misschien ? ", " + misschien + " misschien" : ""}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">
                 <span class="beschik-datum">${d}</span>
-                <span class="beschik-aantal">${wedstrijdUur ? "🏆 " + wedstrijdUur : (kan ? kan + " ✓" : "") + (misschien ? " " + misschien + " ?" : "")}</span>
+                <span class="beschik-aantal">${wedstrijdUur ? "🏆 " + wedstrijdUur : (kan ? besteSlot + "u " + kan + " ✓" : "") + (misschien ? " " + misschien + " ?" : "")}</span>
             </span>`;
         }
         const besteTekst = beste.length
@@ -3332,8 +3336,10 @@ async function laadBeschikbaarheid() {
             for (let d = 1; d <= dagenInMaand; d++) {
                 const dag = new Date(maandStart.getFullYear(), maandStart.getMonth(), d);
                 const sleutel = iso(dag);
-                const status = (perDag.get(sleutel) || [])
-                    .find(e => e.player_id === lid.id)?.status || "";
+                const eigenEntries = (perDag.get(sleutel) || []).filter(e => e.player_id === lid.id);
+                const status = eigenEntries.some(e => e.status === "kan") ? "kan"
+                    : eigenEntries.some(e => e.status === "misschien") ? "misschien"
+                    : eigenEntries.length ? "kan_niet" : "";
                 const verleden = dag < vandaag;
                 const eigen = lid.id === mijnId;
                 const wedstrijdInfoDag = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
@@ -3356,7 +3362,8 @@ async function laadBeschikbaarheid() {
         const invulMelding = eigenIngevuld < 15
             ? `<p class="beschik-invullen">📅 Je agenda voor ${maandNaam} is nog maar voor ${eigenIngevuld} dag${eigenIngevuld === 1 ? "" : "en"} ingevuld. Vul hem aan zodat je kapitein wedstrijden kan inplannen.</p>` : "";
         return `<p><strong>${escapeHtml(ploeg.name)}</strong></p>${invulMelding}
-            <p class="muted">Per teamlid: tik in je eigen rij op een dag om te wisselen tussen kan, misschien en kan niet. Je ziet meteen de agenda van je ploeggenoten.</p>
+            <p class="muted">Per teamlid: tik in je eigen rij op een dag en duid per 2 uur aan wanneer je kan. De groepskalender toont per dag het beste tijdslot. Je ziet meteen de agenda van je ploeggenoten.</p>
+            <div id="slot-paneel-${ploeg.id}"></div>
             ${perLid}
             <p><strong>Groepskalender</strong></p>
             <div class="beschik-raster">${weekkop}${cellen}</div>${besteTekst}`;
@@ -3371,18 +3378,33 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
         await laadBeschikbaarheid();
         return;
     }
-    const knop = event.target.closest("[data-beschik-dag]");
+    const slotKnop = event.target.closest("[data-slot]");
+    const knop = slotKnop || event.target.closest("[data-beschik-dag]");
     if (!knop) return;
+    if (!slotKnop) {
+        const paneel = document.getElementById("slot-paneel-" + knop.dataset.beschikTeam);
+        const dag = knop.dataset.beschikDag;
+        const entries = (beschikbaarheidData.get(knop.dataset.beschikTeam)?.get(dag) || [])
+            .filter(e => e.player_id === mijnSpelerIds.get(knop.dataset.beschikTeam));
+        paneel.innerHTML = `<p><strong>${dag}</strong> — tik per tijdslot: kan → misschien → kan niet</p>
+            <div class="wedstrijd-acties">${[8,10,12,14,16,18,20].map(slot => {
+                const st = entries.find(e => e.slot === slot)?.status || "";
+                const kleur = st === "kan" ? "background:#d9f2e2" : st === "misschien" ? "background:#fff3cd" : st === "kan_niet" ? "background:#fbe3e3" : "";
+                return `<button type="button" class="btn secondary klein" style="${kleur}" data-slot="${slot}"
+                    data-beschik-team="${knop.dataset.beschikTeam}" data-beschik-dag="${dag}"
+                    data-beschik-status="${st}">${slot}–${slot+2}u</button>`;
+            }).join("")}</div>`;
+        paneel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+    }
     const volgorde = ["", "kan", "misschien", "kan_niet"];
     const huidig = knop.dataset.beschikStatus || "";
     const nieuw = volgorde[(volgorde.indexOf(huidig) + 1) % volgorde.length];
-    if (huidig === "kan" && nieuw !== "kan" && knop.classList.contains("wedstrijd")) {
-        if (!confirm("Op deze dag is een wedstrijd van je ploeg gepland. Je kapitein krijgt een melding dat je mogelijk niet kan. Toch wijzigen?")) return;
-    }
     knop.disabled = true;
-    const { error } = await supabaseClient.rpc("set_lol_cup_availability", {
+    const { error } = await supabaseClient.rpc("set_lol_cup_availability_slot", {
         p_team_id: knop.dataset.beschikTeam,
         p_day: knop.dataset.beschikDag,
+        p_slot: Number(knop.dataset.slot),
         p_status: nieuw || null
     });
     if (error) {
