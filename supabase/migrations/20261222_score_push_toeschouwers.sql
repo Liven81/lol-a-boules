@@ -1930,3 +1930,28 @@ begin
 end; $$;
 grant execute on function public.captain_plan_lol_cup_match_alt(uuid, uuid, timestamptz, uuid, uuid)
   to authenticated;
+
+-- Beschikbaarheid per 2 uur (31 december 2026)
+alter table public.player_availability add column if not exists slot int not null default 8;
+alter table public.player_availability drop constraint if exists player_availability_pkey;
+alter table public.player_availability add primary key (player_id, day, slot);
+create or replace function public.set_lol_cup_availability_slot(
+  p_team_id uuid, p_day date, p_slot int, p_status text
+) returns void language plpgsql security definer set search_path = public as $$
+declare v_player uuid;
+begin
+  select id into v_player from public.players
+   where user_id = auth.uid() and team_id = p_team_id limit 1;
+  if v_player is null then raise exception 'Je bent geen deelnemer van deze ploeg.'; end if;
+  if p_status is null then
+    delete from public.player_availability
+     where player_id = v_player and day = p_day and slot = p_slot;
+  else
+    insert into public.player_availability (player_id, team_id, day, slot, status)
+    values (v_player, p_team_id, p_day, p_slot, p_status)
+    on conflict (player_id, day, slot)
+    do update set status = excluded.status, updated_at = now();
+  end if;
+end; $$;
+grant execute on function public.set_lol_cup_availability_slot(uuid, date, int, text)
+  to authenticated;
