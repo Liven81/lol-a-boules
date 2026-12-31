@@ -3345,11 +3345,17 @@ async function laadBeschikbaarheid() {
                 const wedstrijdInfoDag = wedstrijdPerDag.get(ploeg.id)?.get(sleutel);
                 const wedstrijdUur = wedstrijdInfoDag?.uur;
                 const label = wedstrijdUur ? `${d}<small>🏆${wedstrijdUur}</small>` : `${d}`;
+                const stops = eigenEntries.map(e => {
+                    const kleur = e.status === "kan" ? "#7ed491" : e.status === "misschien" ? "#ffd23f" : "#f2a3a3";
+                    return `${kleur} ${e.slot/24*100}% ${(e.slot+2)/24*100}%`;
+                });
+                const balk = stops.length
+                    ? `background:linear-gradient(to right, #f4f4f4 0%, ${stops.join(", ")}, #f4f4f4 100%)` : "";
                 rij += eigen && !verleden
-                    ? `<button type="button" class="lid-dag ${status.replace("_","-")} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
+                    ? `<button type="button" style="${balk}" class="lid-dag ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}"
                         data-beschik-team="${ploeg.id}" data-beschik-dag="${sleutel}"
                         data-beschik-status="${status}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""} — tik om te wisselen">${label}</button>`
-                    : `<span class="lid-dag ${status.replace("_","-")} ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">${label}</span>`;
+                    : `<span style="${balk}" class="lid-dag ${verleden ? "verleden" : ""} ${wedstrijdUur ? "wedstrijd" : ""} ${wedstrijdInfoDag?.definitief ? "definitief" : ""}" title="${d} ${maandNaam}${wedstrijdUur ? " — wedstrijd om " + wedstrijdUur : ""}">${label}</span>`;
             }
             return `<div class="lid-rij">
                 <span class="lid-naam">${escapeHtml(lid.first_name)} ${escapeHtml(lid.last_name)}${lid.is_captain ? " (kapitein)" : ""}${lid.id === mijnId ? " — jij" : ""}</span>
@@ -3406,7 +3412,7 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
                     data-beschik-status="${st}">${slot}–${slot+2}u</button>`;
             }).join("")}</div>
             <div class="wedstrijd-acties" style="margin-top:.5rem">
-                <input type="text" maxlength="120" placeholder="Opmerking, bv. moet van Brussel komen, afhankelijk van de file"
+                <input type="text" maxlength="120" placeholder="Opmerking"
                     data-note-veld data-beschik-team="${knop.dataset.beschikTeam}" data-beschik-dag="${dag}" style="flex:1">
                 <button type="button" class="btn secondary klein" data-note-bewaar
                     data-beschik-team="${knop.dataset.beschikTeam}" data-beschik-dag="${dag}">Opmerking bewaren</button>
@@ -3431,6 +3437,16 @@ document.getElementById("beschikbaarheid-inhoud")?.addEventListener("click", asy
     }
     knop.disabled = false;
     knop.dataset.beschikStatus = nieuw;
+    const perDagMap = beschikbaarheidData.get(knop.dataset.beschikTeam);
+    if (perDagMap) {
+        const dagEntries = (perDagMap.get(knop.dataset.beschikDag) || [])
+            .filter(e => !(e.player_id === mijnSpelerIds.get(knop.dataset.beschikTeam)
+                && e.slot === Number(knop.dataset.slot)));
+        if (nieuw) dagEntries.push({ player_id: mijnSpelerIds.get(knop.dataset.beschikTeam),
+            team_id: knop.dataset.beschikTeam, day: knop.dataset.beschikDag,
+            slot: Number(knop.dataset.slot), status: nieuw });
+        perDagMap.set(knop.dataset.beschikDag, dagEntries);
+    }
     knop.style.background = nieuw === "kan" ? "#d9f2e2"
         : nieuw === "misschien" ? "#fff3cd"
         : nieuw === "kan_niet" ? "#fbe3e3" : "";
